@@ -32,6 +32,7 @@ test-suite hega-sm83-test
     type:            exitcode-stdio-1.0
     hs-source-dirs:  test
     main-is:         Main.hs
+    other-modules:   Opcodes
     build-depends:
         base,
         hega-sm83,
