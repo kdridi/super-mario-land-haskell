@@ -1,0 +1,93 @@
+# Songs of the game. The order here is not the song number: that is the place in SongTable (src/audio/songs.asm).
+# quarter = sound ticks in a quarter note (the driver runs at 64 ticks per second, faster when time runs out).
+
+[note_lengths]
+# in sound ticks; a note can only last one of the values of its song's table (16 at most). F is not used by any song.
+A = [2, 3, 6, 12, 24, 48, 9, 18, 36, 4, 8]
+B = [2, 4, 8, 16, 32, 64, 12, 24, 48, 5, 10, 1]
+C = [0, 5, 10, 20, 40, 80, 15, 30, 60]
+D = [3, 6, 12, 24, 48, 96, 18, 36, 72, 8, 16]
+E = [0, 7, 14, 28, 56, 112, 21, 42, 84]
+F = [4, 8, 16, 32, 64, 128, 24, 48, 96]
+
+[layout]
+# order in the ROM; songs not listed follow automatically
+order = [
+    "header LevelClear", "header LifeLost", "header Ruins", "header PipeRoom",
+    "header Vehicle", "header World4", "header Overworld", "header World2",
+    "data World2", "data PipeRoom", "data Ruins", "data LifeLost",
+    "data LevelClear", "data Vehicle", "data World4", "data Overworld",
+    "header BonusGame", "header BonusWalk", "header Boss", "header Star",
+    "header BonusPrize", "header BonusNoPrize", "header WorldEnd", "header GameOver",
+    "header WorldEndMessage", "header FinalBoss", "data FinalBoss", "data WorldEndMessage",
+    "data GameOver", "data WorldEnd", "data BonusPrize", "data BonusNoPrize",
+    "data Star", "data Boss", "data BonusWalk", "data BonusGame",
+    "header Ending", "data Ending",
+]
+
+[songs]
+LevelClear = { file = "01_level_clear.mid", lengths = "A", quarter = 24 }
+LifeLost = { file = "02_life_lost.mid", lengths = "D", quarter = 24 }
+Ruins = { file = "03_ruins.mid", lengths = "B", quarter = 32 }
+PipeRoom = { file = "04_pipe_room.mid", lengths = "D", quarter = 24 }
+Vehicle = { file = "05_vehicle.mid", lengths = "A", quarter = 24 }
+World4 = { file = "06_world4.mid", lengths = "B", quarter = 32 }
+Overworld = { file = "07_overworld.mid", lengths = "B", quarter = 32 }
+World2 = { file = "08_world2.mid", lengths = "D", quarter = 24 }
+BonusGame = { file = "09_bonus_game.mid", lengths = "C", quarter = 40 }
+BonusWalk = { file = "10_bonus_walk.mid", lengths = "D", quarter = 24 }
+Boss = { file = "11_boss.mid", lengths = "B", quarter = 32 }
+Star = { file = "12_star.mid", lengths = "B", quarter = 32 }
+BonusPrize = { file = "13_bonus_prize.mid", lengths = "A", quarter = 24 }
+BonusNoPrize = { file = "14_bonus_no_prize.mid", lengths = "B", quarter = 32 }
+WorldEnd = { file = "15_world_end.mid", lengths = "E", quarter = 56 }
+GameOver = { file = "16_game_over.mid", lengths = "E", quarter = 56 }
+Ending = { file = "17_ending.mid", lengths = "D", quarter = 24 }
+WorldEndMessage = { file = "18_world_end_message.mid", lengths = "D", quarter = 24 }
+FinalBoss = { file = "19_final_boss.mid", lengths = "D", quarter = 24 }
+
+# Instruments: `program` is the MIDI program number (counted from 0) that selects them.
+# square: envelope = NRx2, duty_length = NRx1, modulation = driver effect number; wave: wave table label, level = NR32
+[instruments]
+square_60_80 = { program = 0, envelope = 0x60, modulation = 0, duty_length = 0x80 }
+square_83_80 = { program = 1, envelope = 0x83, modulation = 0, duty_length = 0x80 }
+triangle_21 = { program = 2, wave = "WaveTriangle", level = 0x21 }
+square_b1_80 = { program = 3, envelope = 0xB1, modulation = 0, duty_length = 0x80 }
+square_71_80 = { program = 4, envelope = 0x71, modulation = 0, duty_length = 0x80 }
+rounded_20 = { program = 5, wave = "WaveRounded", level = 0x20 }
+square_30_80 = { program = 6, envelope = 0x30, modulation = 0, duty_length = 0x80 }
+square_80_81 = { program = 7, envelope = 0x80, modulation = 0, duty_length = 0x81 }
+rounded_a0 = { program = 8, wave = "WaveRounded", level = 0xA0 }
+square_73_80 = { program = 9, envelope = 0x73, modulation = 0, duty_length = 0x80 }
+square_93_80 = { program = 10, envelope = 0x93, modulation = 0, duty_length = 0x80 }
+square_82_80 = { program = 11, envelope = 0x82, modulation = 0, duty_length = 0x80 }
+square_a2_80 = { program = 12, envelope = 0xA2, modulation = 0, duty_length = 0x80 }
+square_74_00 = { program = 13, envelope = 0x74, modulation = 0, duty_length = 0x00 }
+square_82_00 = { program = 14, envelope = 0x82, modulation = 0, duty_length = 0x00 }
+square_84_00 = { program = 15, envelope = 0x84, modulation = 0, duty_length = 0x00 }
+square_70_81 = { program = 16, envelope = 0x70, modulation = 0, duty_length = 0x81 }
+square_62_80 = { program = 17, envelope = 0x62, modulation = 0, duty_length = 0x80 }
+square_92_80 = { program = 18, envelope = 0x92, modulation = 0, duty_length = 0x80 }
+square_66_80 = { program = 19, envelope = 0x66, modulation = 0, duty_length = 0x80 }
+square_76_81 = { program = 20, envelope = 0x76, modulation = 0, duty_length = 0x81 }
+square_91_80 = { program = 21, envelope = 0x91, modulation = 0, duty_length = 0x80 }
+square_41_80 = { program = 22, envelope = 0x41, modulation = 0, duty_length = 0x80 }
+square_d1_80 = { program = 23, envelope = 0xD1, modulation = 0, duty_length = 0x80 }
+square_34_80 = { program = 24, envelope = 0x34, modulation = 0, duty_length = 0x80 }
+square_54_80 = { program = 25, envelope = 0x54, modulation = 0, duty_length = 0x80 }
+triangle_20 = { program = 26, wave = "WaveTriangle", level = 0x20 }
+square_c3_c0 = { program = 27, envelope = 0xC3, modulation = 0, duty_length = 0xC0 }
+square_50_80 = { program = 28, envelope = 0x50, modulation = 0, duty_length = 0x80 }
+triangle_a0 = { program = 29, wave = "WaveTriangle", level = 0xA0 }
+square_d3_c0 = { program = 30, envelope = 0xD3, modulation = 0, duty_length = 0xC0 }
+square_66_81 = { program = 31, envelope = 0x66, modulation = 0, duty_length = 0x81 }
+square_60_81 = { program = 32, envelope = 0x60, modulation = 0, duty_length = 0x81 }
+square_30_81 = { program = 33, envelope = 0x30, modulation = 0, duty_length = 0x81 }
+rounded_21 = { program = 34, wave = "WaveRounded", level = 0x21 }
+square_90_81 = { program = 35, envelope = 0x90, modulation = 0, duty_length = 0x81 }
+square_84_80 = { program = 36, envelope = 0x84, modulation = 0, duty_length = 0x80 }
+square_74_80 = { program = 37, envelope = 0x74, modulation = 0, duty_length = 0x80 }
+square_90_00 = { program = 38, envelope = 0x90, modulation = 0, duty_length = 0x00 }
+square_60_c1 = { program = 39, envelope = 0x60, modulation = 0, duty_length = 0xC1 }
+square_a0_00 = { program = 40, envelope = 0xA0, modulation = 0, duty_length = 0x00 }
+square_83_00 = { program = 41, envelope = 0x83, modulation = 0, duty_length = 0x00 }

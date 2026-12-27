@@ -1,0 +1,47 @@
+# Pictures converted to tiles: name of the label (Gfx_<name>), file, number of tiles stored. 16 tiles per row, four shades.
+
+# sprite tiles $A0-$DC of a world
+[World2_Sprites]
+file = "world2_sprites.png"
+tiles = 61
+
+# background tiles $31-$6F of a world; $5D is animated in some levels
+[World2_Background]
+file = "world2_background.png"
+tiles = 63
+
+[World4_Sprites]
+file = "world4_sprites.png"
+tiles = 61
+
+[World4_Background]
+file = "world4_background.png"
+tiles = 63
+
+# sprite tiles 0-255; 128-255 are also background tiles
+[Common]
+file = "common.png"
+tiles = 256
+
+# background tiles 0-127 of world 1; the first ones are the text characters, shared by all worlds
+[Background]
+file = "background.png"
+tiles = 128
+
+# background tiles $30-$7F of the title screen
+[Title]
+file = "title.png"
+tiles = 80
+
+# tiles $80-$96 of the title screen; tile 23 is stored but not loaded
+[TitleMenu]
+file = "title_menu.png"
+tiles = 24
+
+[World3_Sprites]
+file = "world3_sprites.png"
+tiles = 61
+
+[World3_Background]
+file = "world3_background.png"
+tiles = 63

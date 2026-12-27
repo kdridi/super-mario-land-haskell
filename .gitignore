@@ -1,0 +1,11 @@
+# Sources and assets only: never a ROM, a save or a build result.
+build*/
+__pycache__/
+*.gb
+*.gbc
+*.sav
+*.sym
+*.map
+*.o
+*.hi
+*.exe

@@ -1,0 +1,235 @@
+{-# LANGUAGE NoImplicitPrelude, OverloadedLists, OverloadedStrings, PatternSynonyms #-}
+
+module Game.Objects.Data.SpriteTables where
+
+import Game.Common
+
+source :: Source
+source = sourceFile "objects/data/sprite_tables"
+    [ section "Object Sprite Tables" ROM0
+        [ objSpriteTable
+        , objSpriteTableLeft
+        ]
+    ]
+
+-- SECTION "Object Sprite Tables"
+
+-- Sprite list of every picture number (OBJF_*, Game/Include/ObjectFrames.hs), in two tables of the same length: objects that
+-- face right, then objects that face left. Most pictures use the same list in both.
+objSpriteTable :: Asm ()
+objSpriteTable = do
+    label ObjSpriteTable
+    dw [ObjSprite_Chibibo1]             -- OBJF_CHIBIBO1
+    dw [ObjSprite_Chibibo2]             -- OBJF_CHIBIBO2
+    dw [ObjSprite_ChibiboFlat]          -- OBJF_CHIBIBO_FLAT
+    dw [ObjSprite_ChibiboKnocked]       -- OBJF_CHIBIBO_KNOCKED
+    dw [ObjSprite_Pakkun1]              -- OBJF_PAKKUN1
+    dw [ObjSprite_Pakkun2]              -- OBJF_PAKKUN2
+    dw [ObjSprite_Nokobon1]             -- OBJF_NOKOBON1
+    dw [ObjSprite_Nokobon2]             -- OBJF_NOKOBON2
+    dw [ObjSprite_NokobonBomb1]         -- OBJF_NOKOBON_BOMB1
+    dw [ObjSprite_NokobonKnocked]       -- OBJF_NOKOBON_KNOCKED
+    dw [ObjSprite_Unused0A]             -- OBJF_UNUSED_0A
+    dw [ObjSprite_Unused0B]             -- OBJF_UNUSED_0B
+    dw [ObjSprite_Unused0C]             -- OBJF_UNUSED_0C
+    dw [ObjSprite_Unused0D]             -- OBJF_UNUSED_0D
+    dw [ObjSprite_NokobonBomb2]         -- OBJF_NOKOBON_BOMB2
+    dw [ObjSprite_Blast1]               -- OBJF_BLAST1
+    dw [ObjSprite_Blast2]               -- OBJF_BLAST2
+    dw [ObjSprite_Platform3]            -- OBJF_UNUSED_11
+    dw [ObjSprite_Platform3]            -- OBJF_PLATFORM3
+    dw [ObjSprite_TimedFaller2w]        -- OBJF_TIMED_FALLER_2W
+    dw [ObjSprite_Puff1]                -- OBJF_PUFF1
+    dw [ObjSprite_Puff2]                -- OBJF_PUFF2
+    dw [ObjSprite_Mushroom]             -- OBJF_MUSHROOM
+    dw [ObjSprite_Heart]                -- OBJF_HEART
+    dw [ObjSprite_Unused18]             -- OBJF_UNUSED_18
+    dw [ObjSprite_Star]                 -- OBJF_STAR
+    dw [ObjSprite_Flower1]              -- OBJF_FLOWER1
+    dw [ObjSprite_Flower2]              -- OBJF_FLOWER2
+    dw [ObjSprite_Unused1C]             -- OBJF_UNUSED_1C
+    dw [ObjSprite_Unused1D]             -- OBJF_UNUSED_1D
+    dw [ObjSprite_Unused1E]             -- OBJF_UNUSED_1E
+    dw [ObjSprite_Invisible]            -- OBJF_INVISIBLE
+    dw [ObjSprite_DropHazard]           -- OBJF_DROP_HAZARD
+    dw [ObjSprite_FallPlatform]         -- OBJF_FALL_PLATFORM
+    dw [ObjSprite_Platform2]            -- OBJF_PLATFORM2
+    dw [ObjSprite_Batadon1]             -- OBJF_BATADON1
+    dw [ObjSprite_Batadon2]             -- OBJF_BATADON2
+    dw [ObjSprite_Batadon3]             -- OBJF_BATADON3
+    dw [ObjSprite_BatadonStomped]       -- OBJF_BATADON_STOMPED
+    dw [ObjSprite_BatadonKnocked]       -- OBJF_BATADON_KNOCKED
+    dw [ObjSprite_WorldHopper1]         -- OBJF_WORLD_HOPPER1
+    dw [ObjSprite_WorldHopper2]         -- OBJF_WORLD_HOPPER2
+    dw [ObjSprite_WorldShooter1]        -- OBJF_WORLD_SHOOTER1
+    dw [ObjSprite_WorldShooter2]        -- OBJF_WORLD_SHOOTER2
+    dw [ObjSprite_WorldHopperStomped]   -- OBJF_WORLD_HOPPER_STOMPED
+    dw [ObjSprite_FlyKnocked]           -- OBJF_FLY_KNOCKED
+    dw [ObjSprite_WorldShooterStomped]  -- OBJF_WORLD_SHOOTER_STOMPED
+    dw [ObjSprite_GaoKnocked]           -- OBJF_GAO_KNOCKED
+    dw [ObjSprite_Bunbun]               -- OBJF_BUNBUN
+    dw [ObjSprite_WorldFlyer]           -- OBJF_WORLD_FLYER
+    dw [ObjSprite_WorldDropper1]        -- OBJF_WORLD_DROPPER1
+    dw [ObjSprite_WorldDropper2]        -- OBJF_WORLD_DROPPER2
+    dw [ObjSprite_BunbunStomped]        -- OBJF_BUNBUN_STOMPED
+    dw [ObjSprite_BunbunKnocked]        -- OBJF_BUNBUN_KNOCKED
+    dw [ObjSprite_MekabonStomped]       -- OBJF_MEKABON_STOMPED
+    dw [ObjSprite_MekabonKnocked]       -- OBJF_MEKABON_KNOCKED
+    dw [ObjSprite_Unused38]             -- OBJF_UNUSED_38
+    dw [ObjSprite_Unused39]             -- OBJF_UNUSED_39
+    dw [ObjSprite_Unused3A]             -- OBJF_UNUSED_3A
+    dw [ObjSprite_Unused3B]             -- OBJF_UNUSED_3B
+    dw [ObjSprite_Unused3C]             -- OBJF_UNUSED_3C
+    dw [ObjSprite_Unused3D]             -- OBJF_UNUSED_3D
+    dw [ObjSprite_MekabonHead]          -- OBJF_MEKABON_HEAD
+    dw [ObjSprite_Unused3F]             -- OBJF_UNUSED_3F
+    dw [ObjSprite_MekabonHeadless]      -- OBJF_MEKABON_HEADLESS
+    dw [ObjSprite_Unused41]             -- OBJF_UNUSED_41
+    dw [ObjSprite_Honen1]               -- OBJF_HONEN1
+    dw [ObjSprite_Honen2]               -- OBJF_HONEN2
+    dw [ObjSprite_BunbunArrow]          -- OBJF_BUNBUN_ARROW
+    dw [ObjSprite_Shot]                 -- OBJF_SHOT
+    dw [ObjSprite_ShotTurned]           -- OBJF_SHOT_TURNED
+    dw [ObjSprite_Ganchan]              -- OBJF_GANCHAN
+    dw [ObjSprite_KingTotomesu1]        -- OBJF_KING_TOTOMESU1
+    dw [ObjSprite_KingTotomesu2]        -- OBJF_KING_TOTOMESU2
+    dw [ObjSprite_TotomesuFire1]        -- OBJF_TOTOMESU_FIRE1
+    dw [ObjSprite_TotomesuFire2]        -- OBJF_TOTOMESU_FIRE2
+    dw [ObjSprite_Tamao1]               -- OBJF_TAMAO1
+    dw [ObjSprite_Tamao2]               -- OBJF_TAMAO2
+    dw [ObjSprite_Dragonzamasu1]        -- OBJF_DRAGONZAMASU1
+    dw [ObjSprite_Dragonzamasu2]        -- OBJF_DRAGONZAMASU2
+    dw [ObjSprite_Unused50]             -- OBJF_UNUSED_50
+    dw [ObjSprite_GiraLauncher]         -- OBJF_GIRA_LAUNCHER
+    dw [ObjSprite_Gira1]                -- OBJF_GIRA1
+    dw [ObjSprite_Gira2]                -- OBJF_GIRA2
+    dw [ObjSprite_Hiyoihoi1]            -- OBJF_HIYOIHOI1
+    dw [ObjSprite_Hiyoihoi2]            -- OBJF_HIYOIHOI2
+    dw [ObjSprite_PomponFlower1]        -- OBJF_POMPON_FLOWER1
+    dw [ObjSprite_PomponFlower2]        -- OBJF_POMPON_FLOWER2
+    dw [ObjSprite_Invisible]            -- OBJF_UNUSED_58
+    dw [ObjSprite_Unused3A]             -- OBJF_UNUSED_59
+    dw [ObjSprite_Unused5A]             -- OBJF_UNUSED_5A
+    dw [ObjSprite_Unused38]             -- OBJF_UNUSED_5B
+    dw [ObjSprite_Unused5C]             -- OBJF_UNUSED_5C
+    dw [ObjSprite_Unused5D]             -- OBJF_UNUSED_5D
+    dw [ObjSprite_Unused5E]             -- OBJF_UNUSED_5E
+    dw [ObjSprite_PakkunUpsideDown1]    -- OBJF_PAKKUN_UPSIDE_DOWN1
+    dw [ObjSprite_PakkunUpsideDown2]    -- OBJF_PAKKUN_UPSIDE_DOWN2
+    dw [ObjSprite_Chikako1]             -- OBJF_CHIKAKO1
+    dw [ObjSprite_Chikako2]             -- OBJF_CHIKAKO2
+    dw [ObjSprite_Tatanga]              -- OBJF_TATANGA
+    dw [ObjSprite_TatangaShotStart]     -- OBJF_TATANGA_SHOT_START
+    dw [ObjSprite_StompingFist]         -- OBJF_STOMPING_FIST
+    dw [ObjSprite_Biokinton1]           -- OBJF_BIOKINTON1
+    dw [ObjSprite_Biokinton2]           -- OBJF_BIOKINTON2
+    dw [ObjSprite_Lift]                 -- OBJF_LIFT
+
+objSpriteTableLeft :: Asm ()
+objSpriteTableLeft = do
+    label ObjSpriteTableLeft
+    dw [ObjSprite_Chibibo1]             -- OBJF_CHIBIBO1
+    dw [ObjSprite_Chibibo2]             -- OBJF_CHIBIBO2
+    dw [ObjSprite_ChibiboFlat]          -- OBJF_CHIBIBO_FLAT
+    dw [ObjSprite_ChibiboKnocked]       -- OBJF_CHIBIBO_KNOCKED
+    dw [ObjSprite_Pakkun1]              -- OBJF_PAKKUN1
+    dw [ObjSprite_Pakkun2]              -- OBJF_PAKKUN2
+    dw [ObjSprite_Nokobon1_Left]        -- OBJF_NOKOBON1
+    dw [ObjSprite_Nokobon2_Left]        -- OBJF_NOKOBON2
+    dw [ObjSprite_NokobonBomb1]         -- OBJF_NOKOBON_BOMB1
+    dw [ObjSprite_NokobonKnocked]       -- OBJF_NOKOBON_KNOCKED
+    dw [ObjSprite_Unused0A_Left]        -- OBJF_UNUSED_0A
+    dw [ObjSprite_Unused0B_Left]        -- OBJF_UNUSED_0B
+    dw [ObjSprite_Unused0C_Left]        -- OBJF_UNUSED_0C
+    dw [ObjSprite_Unused0D]             -- OBJF_UNUSED_0D
+    dw [ObjSprite_NokobonBomb2]         -- OBJF_NOKOBON_BOMB2
+    dw [ObjSprite_Blast1]               -- OBJF_BLAST1
+    dw [ObjSprite_Blast2]               -- OBJF_BLAST2
+    dw [ObjSprite_Platform3]            -- OBJF_UNUSED_11
+    dw [ObjSprite_Platform3]            -- OBJF_PLATFORM3
+    dw [ObjSprite_TimedFaller2w]        -- OBJF_TIMED_FALLER_2W
+    dw [ObjSprite_Puff1]                -- OBJF_PUFF1
+    dw [ObjSprite_Puff2]                -- OBJF_PUFF2
+    dw [ObjSprite_Mushroom]             -- OBJF_MUSHROOM
+    dw [ObjSprite_Heart]                -- OBJF_HEART
+    dw [ObjSprite_Unused18]             -- OBJF_UNUSED_18
+    dw [ObjSprite_Star]                 -- OBJF_STAR
+    dw [ObjSprite_Flower1]              -- OBJF_FLOWER1
+    dw [ObjSprite_Flower2]              -- OBJF_FLOWER2
+    dw [ObjSprite_Unused1C]             -- OBJF_UNUSED_1C
+    dw [ObjSprite_Unused1D]             -- OBJF_UNUSED_1D
+    dw [ObjSprite_Unused1E]             -- OBJF_UNUSED_1E
+    dw [ObjSprite_Invisible]            -- OBJF_INVISIBLE
+    dw [ObjSprite_DropHazard]           -- OBJF_DROP_HAZARD
+    dw [ObjSprite_FallPlatform]         -- OBJF_FALL_PLATFORM
+    dw [ObjSprite_Platform2]            -- OBJF_PLATFORM2
+    dw [ObjSprite_Batadon1]             -- OBJF_BATADON1
+    dw [ObjSprite_Batadon2]             -- OBJF_BATADON2
+    dw [ObjSprite_Batadon3]             -- OBJF_BATADON3
+    dw [ObjSprite_BatadonStomped]       -- OBJF_BATADON_STOMPED
+    dw [ObjSprite_BatadonKnocked]       -- OBJF_BATADON_KNOCKED
+    dw [ObjSprite_WorldHopper1_Left]    -- OBJF_WORLD_HOPPER1
+    dw [ObjSprite_WorldHopper2_Left]    -- OBJF_WORLD_HOPPER2
+    dw [ObjSprite_WorldShooter1_Left]   -- OBJF_WORLD_SHOOTER1
+    dw [ObjSprite_WorldShooter2_Left]   -- OBJF_WORLD_SHOOTER2
+    dw [ObjSprite_WorldHopperStomped_Left] -- OBJF_WORLD_HOPPER_STOMPED
+    dw [ObjSprite_FlyKnocked]           -- OBJF_FLY_KNOCKED
+    dw [ObjSprite_WorldShooterStomped_Left] -- OBJF_WORLD_SHOOTER_STOMPED
+    dw [ObjSprite_GaoKnocked]           -- OBJF_GAO_KNOCKED
+    dw [ObjSprite_Bunbun_Left]          -- OBJF_BUNBUN
+    dw [ObjSprite_WorldFlyer_Left]      -- OBJF_WORLD_FLYER
+    dw [ObjSprite_WorldDropper1_Left]   -- OBJF_WORLD_DROPPER1
+    dw [ObjSprite_WorldDropper2_Left]   -- OBJF_WORLD_DROPPER2
+    dw [ObjSprite_BunbunStomped_Left]   -- OBJF_BUNBUN_STOMPED
+    dw [ObjSprite_BunbunKnocked]        -- OBJF_BUNBUN_KNOCKED
+    dw [ObjSprite_MekabonStomped_Left]  -- OBJF_MEKABON_STOMPED
+    dw [ObjSprite_MekabonKnocked]       -- OBJF_MEKABON_KNOCKED
+    dw [ObjSprite_Unused38]             -- OBJF_UNUSED_38
+    dw [ObjSprite_Unused39]             -- OBJF_UNUSED_39
+    dw [ObjSprite_Unused3A]             -- OBJF_UNUSED_3A
+    dw [ObjSprite_Unused3B_Left]        -- OBJF_UNUSED_3B
+    dw [ObjSprite_Unused3C]             -- OBJF_UNUSED_3C
+    dw [ObjSprite_Unused3D]             -- OBJF_UNUSED_3D
+    dw [ObjSprite_MekabonHead]          -- OBJF_MEKABON_HEAD
+    dw [ObjSprite_Unused3F]             -- OBJF_UNUSED_3F
+    dw [ObjSprite_MekabonHeadless]      -- OBJF_MEKABON_HEADLESS
+    dw [ObjSprite_Unused41]             -- OBJF_UNUSED_41
+    dw [ObjSprite_Honen1]               -- OBJF_HONEN1
+    dw [ObjSprite_Honen2]               -- OBJF_HONEN2
+    dw [ObjSprite_BunbunArrow]          -- OBJF_BUNBUN_ARROW
+    dw [ObjSprite_Shot]                 -- OBJF_SHOT
+    dw [ObjSprite_ShotTurned]           -- OBJF_SHOT_TURNED
+    dw [ObjSprite_Ganchan]              -- OBJF_GANCHAN
+    dw [ObjSprite_KingTotomesu1]        -- OBJF_KING_TOTOMESU1
+    dw [ObjSprite_KingTotomesu2]        -- OBJF_KING_TOTOMESU2
+    dw [ObjSprite_TotomesuFire1]        -- OBJF_TOTOMESU_FIRE1
+    dw [ObjSprite_TotomesuFire2]        -- OBJF_TOTOMESU_FIRE2
+    dw [ObjSprite_Tamao1]               -- OBJF_TAMAO1
+    dw [ObjSprite_Tamao2]               -- OBJF_TAMAO2
+    dw [ObjSprite_Dragonzamasu1]        -- OBJF_DRAGONZAMASU1
+    dw [ObjSprite_Dragonzamasu2]        -- OBJF_DRAGONZAMASU2
+    dw [ObjSprite_Unused50]             -- OBJF_UNUSED_50
+    dw [ObjSprite_GiraLauncher]         -- OBJF_GIRA_LAUNCHER
+    dw [ObjSprite_Gira1_Left]           -- OBJF_GIRA1
+    dw [ObjSprite_Gira2_Left]           -- OBJF_GIRA2
+    dw [ObjSprite_Hiyoihoi1]            -- OBJF_HIYOIHOI1
+    dw [ObjSprite_Hiyoihoi2]            -- OBJF_HIYOIHOI2
+    dw [ObjSprite_PomponFlower1]        -- OBJF_POMPON_FLOWER1
+    dw [ObjSprite_PomponFlower2]        -- OBJF_POMPON_FLOWER2
+    dw [ObjSprite_Invisible]            -- OBJF_UNUSED_58
+    dw [ObjSprite_Unused3A]             -- OBJF_UNUSED_59
+    dw [ObjSprite_Unused5A]             -- OBJF_UNUSED_5A
+    dw [ObjSprite_Unused38]             -- OBJF_UNUSED_5B
+    dw [ObjSprite_Unused5C]             -- OBJF_UNUSED_5C
+    dw [ObjSprite_Unused5D]             -- OBJF_UNUSED_5D
+    dw [ObjSprite_Unused5E]             -- OBJF_UNUSED_5E
+    dw [ObjSprite_PakkunUpsideDown1]    -- OBJF_PAKKUN_UPSIDE_DOWN1
+    dw [ObjSprite_PakkunUpsideDown2]    -- OBJF_PAKKUN_UPSIDE_DOWN2
+    dw [ObjSprite_Chikako1]             -- OBJF_CHIKAKO1
+    dw [ObjSprite_Chikako2]             -- OBJF_CHIKAKO2
+    dw [ObjSprite_Tatanga]              -- OBJF_TATANGA
+    dw [ObjSprite_TatangaShotStart]     -- OBJF_TATANGA_SHOT_START
+    dw [ObjSprite_StompingFist]         -- OBJF_STOMPING_FIST
+    dw [ObjSprite_Biokinton1]           -- OBJF_BIOKINTON1
+    dw [ObjSprite_Biokinton2]           -- OBJF_BIOKINTON2
+    dw [ObjSprite_Lift]                 -- OBJF_LIFT
