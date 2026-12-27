@@ -52,8 +52,9 @@ logo =
         , 0xBB, 0xBB, 0x67, 0x63, 0x6E, 0x0E, 0xEC, 0xCC, 0xDD, 0xDC, 0x99, 0x9F, 0xBB, 0xB9, 0x33, 0x3E
         ]
 
--- | Write the header into an image. The image must be 32 KiB times a power of two, and must not hold anything
--- but zeros where the header goes: a program that put code or data there would lose it silently otherwise.
+-- | Write the header into an image. The image must be 32 KiB times a power of two, and the 76 bytes where the
+-- header goes must be a reserved area (one same value throughout, as @ds@ leaves it): a program that put code or
+-- data there would lose it silently otherwise. Every one of these bytes is then written.
 writeHeader :: Header -> B.ByteString -> Either String B.ByteString
 writeHeader h image
     | size < 0x8000 || size `mod` 0x8000 /= 0 || not (powerOfTwo (size `div` 0x8000)) =
@@ -61,8 +62,8 @@ writeHeader h image
     | length title > maxTitle = Left ("the title " ++ show title ++ " is longer than " ++ show maxTitle ++ " characters")
     | any (\ch -> ord ch < 0x20 || ord ch > 0x5F) title = Left ("the title " ++ show title ++ " must be upper-case ASCII")
     | length (hdrNewLicensee h) `notElem` [0, 2] = Left "the new licensee code is two characters, or empty"
-    | B.any (/= 0) (B.take 0x4C (B.drop 0x104 image)) =
-        Left "the program has bytes at $0104-$014F: reserve the header with ds (0x150 - 0x104)"
+    | B.any (/= B.index image 0x104) (B.take 0x4C (B.drop 0x104 image)) =
+        Left "the program has bytes of its own at $0104-$014F: reserve the header with ds (0x150 - 0x104)"
     | otherwise = Right withGlobal
   where
     size = B.length image

@@ -1,6 +1,6 @@
 # Objets et ennemis
 
-Un objet est un ennemi, une plateforme, un tir ou un bonus. Son type est une constante `OBJT_*` (`src/Game/Include/Objects.hs`). Tout son comportement tient dans des données, sous `src/objects/data/` :
+Un objet est un ennemi, une plateforme, un tir ou un bonus. Son type est une constante `OBJT_*` (`super-mario-land/src/Game/Include/Objects.hs`). Tout son comportement tient dans des données, sous `super-mario-land/src/Game/Objects/Data/` :
 
 | Table | Contenu |
 |---|---|
@@ -11,14 +11,14 @@ Un objet est un ennemi, une plateforme, un tir ou un bonus. Son type est une con
 
 ## Scripts
 
-`src/Game/Objects/ScriptVm.hs` lit une commande après l'autre :
+`super-mario-land/src/Game/Objects/ScriptVm.hs` lit une commande après l'autre :
 
 - un octet sous `$E0` est un pas : `vertical << 4 | horizontal`, en pixels ; `SCR_STAY` ne bouge pas ;
 - `SCR_REPEAT | n` répète le pas n fois, chacun durant `vitesse + 1` images ;
 - `SCR_DIR` choisit la direction, `SCR_FRAME` l'image, `SCR_SPEED` la vitesse ;
 - `SCR_SPAWN` crée un autre objet, `SCR_BECOME` transforme celui-ci, `SCR_RESTART` reprend au début.
 
-La liste complète est dans `src/Game/Include/Objects.hs`.
+La liste complète est dans `super-mario-land/src/Game/Include/Objects.hs`.
 
 ## Ajouter un type
 

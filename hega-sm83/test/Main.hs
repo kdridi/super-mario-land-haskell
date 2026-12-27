@@ -79,6 +79,10 @@ otherForms =
         , encodes "ldh [$FF00 + c] a" (ldh [0xFF00 + c] a) [0xE2]
         , encodes "ld hl (sp - 2)" (ld hl (sp - 2)) [0xF8, 0xFE]
         , encodes "add sp -3" (add sp (-3)) [0xE8, 0xFD]
+        , encodes "add sp 127" (add sp 127) [0xE8, 0x7F]
+        , refuses "add sp 128: the distance is signed" (add sp 128) "not a distance of -128 to 127"
+        , refuses "ld hl (sp + 200)" (ld hl (sp + 200)) "not a distance of -128 to 127"
+        , refuses "ld hl (sp - 129)" (ld hl (sp - 129)) "not a distance of -128 to 127"
         , encodes "jr to itself" (jr 0x100) [0x18, 0xFE]
         , encodes "jr as far forward as it reaches" (jr 0x181) [0x18, 0x7F]
         , encodes "jr as far backward as it reaches" (jr 0x082) [0x18, 0x80]

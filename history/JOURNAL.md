@@ -1,5 +1,14 @@
 # Journal
 
+## 2026-12-27 · Chaîne tout en Haskell (mission 22)
+
+- Départ : l'étiquette `haskell-m18-delivery` du portage précédent (commit `29dc0caf85a560a7a74dcf6b8efccfcca5c5cd40`), importée telle quelle par le premier commit de ce dépôt.
+- Trois paquets Cabal : `hega-sm83`, `hega-gb`, `super-mario-land`. Les modules du jeu sont déplacés sans changement (quatre commentaires qui nommaient les anciens outils).
+- Remplacés par du Haskell : l'impression pour RGBDS et `rgbasm` (`SM83.Encode`), `rgblink` et `layout.link` (`GameBoy.Link`, `Game/Layout.hs`), `rgbfix` (`GameBoy.Cartridge`, `Game/Cartridge.hs`), `build.py` (`app/Main.hs`, `build.cmd`), les convertisseurs Python (`Assets.*`, `Formats.*`), les essais Python (suites tasty).
+- `assets/music/songs.toml` : ajout de `layout.note_lengths`. Aucun autre asset modifié.
+- Supprimés : `tools/`, `tests/`, `build.py`, `SM83/Rgbds.hs`, `layout.link`, `docs2hs.py`. `asm2hs.py` reste ici comme document.
+- Jalons : `jalon-1-rom-exacte`, puis `jalon-2-reference` (jeu d'instructions complet, corrections issues d'une relecture contradictoire, documentation).
+
 ## 2026-12-27 · Portage en Haskell (mission 18)
 
 - Départ : projet RGBDS `games/super-mario-land`, GBLab `6f2c1f18fd8d` (77 fichiers `.asm`, 11 `.inc`).
@@ -7,4 +16,4 @@
 - Écrits à la main : `src/SM83/` (le langage), `Main.hs`, `Game/Common.hs`, `Game/Include.hs`, `Game/Include/Charmap.hs` (les deux boucles `FOR` deviennent des `mapM_`), `Game/Macros.hs` (les trois macros deviennent des fonctions).
 - Corrigés à la main après la migration : quatre commentaires qui nommaient les macros ou `sfx_*.asm`.
 - Repris sans changement : `assets/`, `tools/` (sauf le chemin de `objects.inc` dans `preview.py`), `layout.link`, `reference.sha256`, `tests/formats.py`.
-- Depuis ce commit, les `.hs` sont les sources. Ne pas rejouer la migration : elle écraserait les modifications.
+- Depuis ce portage, les `.hs` sont les sources. Ne pas rejouer la migration : elle écraserait les modifications.

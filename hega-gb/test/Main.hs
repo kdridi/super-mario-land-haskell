@@ -131,6 +131,13 @@ errors =
         , refused "a section without place" "has no place" (program [section "A" ROM0 [nop], section "B" ROM0 [nop]] (inBank0 ["A"]))
         , refused "a section defined twice" "is defined more than once" (program [section "A" ROM0 [nop], section "A" ROM0 [nop]] (inBank0 ["A"]))
         , refused "a section declared for a switchable bank, placed in bank 0" "but placed in" (program [section "A" ROMX [nop]] (inBank0 ["A"]))
+        , refused "a section placed twice" "is placed 2 times" (program [section "A" ROM0 [nop]] [BankPlan ROM0 0 [Place "A"], BankPlan ROMX 1 [Place "A"]])
+        , refused "a section declared at an address, placed at another" "is declared at $0040, but its place" (program [sectionAt "A" ROM0 0x40 [nop]] (inBank0 ["A"]))
+        , refusedHere "a constant of a module with the name of a label" "both a label and a constant of module" (program [section "A" ROM0 [equ "Twin" 3 >> label "Twin" >> jp "Twin"]] (inBank0 ["A"]))
+        , refusedHere "a character map entry that is not a byte" "is not a byte" (one (charmap "e" 0x1E9 >> db [str "e"]))
+        , refusedHere "a value for reserved RAM" "RAM cannot be given a value" (program [sectionAt "V" WRAM0 0xC000 [dsFill 4 0xFF]] [])
+        , refused "a fill value that is not a byte" "is not a byte" (one nop) {progFill = 0x100}
+        , refused "a negative bank" "cannot be bank -1" (program [section "A" ROMX [nop]] [BankPlan ROMX (-1) [Place "A"]])
         , refused "a bank planned twice" "is planned twice" (program [section "A" ROM0 [nop]] [BankPlan ROM0 0 [Place "A"], BankPlan ROM0 0 []])
         , refused "RAM sections that overlap" "overlaps section" (program [sectionAt "V1" WRAM0 0xC000 [ds 4], sectionAt "V2" WRAM0 0xC002 [ds 4]] [])
         , refused "a RAM section outside its region" "is not within" (program [sectionAt "V" HRAM 0xFFF0 [ds 0x20]] [])
@@ -163,7 +170,11 @@ cartridge =
         , testCase "a title that is too long is refused" (assertLeft "is longer than" (writeHeader (plainHeader "SEVENTEEN LETTERS") (B.replicate 0x8000 0)))
         , testCase "a lower-case title is refused" (assertLeft "upper-case" (writeHeader (plainHeader "lower") (B.replicate 0x8000 0)))
         , testCase "an image of a wrong size is refused" (assertLeft "power of two" (writeHeader (plainHeader "T") (B.replicate 0x6000 0)))
-        , testCase "a program that already has bytes in the header is refused" (assertLeft "reserve the header" (writeHeader (plainHeader "T") (B.replicate 0x8000 1)))
+        , testCase "a program that already has bytes in the header is refused" (assertLeft "reserve the header" (writeHeader (plainHeader "T") (B.concat [B.replicate 0x120 0, B.singleton 1, B.replicate 0x7EDF 0])))
+        , testCase "a header reserved with a fill value other than 0 is accepted, and fully written" $ do
+            rom <- romOf (program [section "Entry" ROM0 [nop >> jp 0x150 >> ds (0x150 - 0x104)]] [BankPlan ROM0 0 [Org 0x100 Fixed "entry", Place "Entry"]])
+            image <- either assertFailure pure (writeHeader (plainHeader "T") rom)
+            assertBool "no fill value is left in the header" (B.take 48 (B.drop 0x104 image) == logo && bytesAt 0x134 3 image == [0x54, 0x00, 0x00])
         ]
   where
     assertLeft fragment result = case result of

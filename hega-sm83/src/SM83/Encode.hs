@@ -22,6 +22,8 @@ data Piece
     -- ^ a byte: -128 to 255
     | Imm16 Operand
     -- ^ a 16-bit word, low byte first: -32768 to 65535
+    | Disp8 Operand
+    -- ^ a signed distance, as the stack pointer instructions take: -128 to 127
     | Rel8 Operand
     -- ^ a jump target, stored as its distance from the address after the instruction: -128 to 127
     | HighPage Operand
@@ -50,6 +52,9 @@ pieceBytes value next p = case p of
         if v < -32768 || v > 65535
             then Left (show v ++ " does not fit in 16 bits")
             else let w = v `mod` 65536 in Right [fromInteger (w `mod` 256), fromInteger (w `div` 256)]
+    Disp8 x -> do
+        v <- value x
+        if v < -128 || v > 127 then Left (show v ++ " is not a distance of -128 to 127") else Right [fromInteger (v `mod` 256)]
     Rel8 x -> do
         v <- value x
         let d = v - next
@@ -106,7 +111,7 @@ encode i@(Instr m xs) = case (m, xs) of
         | x == regA, Mem a <- y, isValue a -> Right [Byte 0xFA, Imm16 a]
         | Mem a <- x, isValue a, y == Reg16 RegSP -> Right [Byte 0x08, Imm16 a]
         | x == Reg16 RegSP, y == Reg16 RegHL -> one 0xF9
-        | x == Reg16 RegHL, Just e <- spOffset y -> Right [Byte 0xF8, Imm8 e]
+        | x == Reg16 RegHL, Just e <- spOffset y -> Right [Byte 0xF8, Disp8 e]
     (LDH, [x, y])
         | x == regA, isHighC y -> one 0xF2
         | isHighC x, y == regA -> one 0xE2
@@ -123,7 +128,7 @@ encode i@(Instr m xs) = case (m, xs) of
         | Just rr <- r16 x -> one (0x0B + 16 * rr)
     (ADD, [x, y])
         | x == Reg16 RegHL, Just rr <- r16 y -> one (0x09 + 16 * rr)
-        | x == Reg16 RegSP, isValue y -> Right [Byte 0xE8, Imm8 y]
+        | x == Reg16 RegSP, isValue y -> Right [Byte 0xE8, Disp8 y]
     (_, [x, y]) | Just o <- alu m, x == regA -> aluWith o y
     (_, [y]) | Just o <- alu m -> aluWith o y
     -- jumps

@@ -68,12 +68,14 @@ data EvKind = On Int | Off Int | Prog Int | Hint String | Start
     deriving (Eq)
 
 -- | The data of one pattern. @events@ are in file order; @end@ is where the pattern stops.
-patternTokens :: [Ev] -> Integer -> [Int] -> Bool -> Map.Map Int [Token] -> String -> Either String [Token]
-patternTokens events end lengths noise instruments place = do
+patternTokens :: [Ev] -> Integer -> [Int] -> Int -> Map.Map Int [Token] -> String -> Either String [Token]
+patternTokens events end lengths channel instruments place = do
     (out, current, now) <- go events [] start t0
     (out', _) <- if now < end then rests out current now end else Right (out, current)
     Right (out' ++ [B (Sym "SND_END") | not (any (elem "no end") (Map.elems hintsAt))])
   where
+    noise = channel == 3
+    isWave tokens = or [True | W _ <- tokens]
     t0 = case events of
         Ev t _ : _ -> t
         [] -> end
@@ -105,6 +107,10 @@ patternTokens events end lengths noise instruments place = do
         Prog v -> do
             (out1, current1, now1) <- if t > now then (\(o, c) -> (o, c, t)) <$> rests out current now t else Right (out, current, now)
             tokens <- maybe (Left (place ++ ": no instrument has the program number " ++ show v)) Right (Map.lookup v instruments)
+            -- the driver reads the three bytes of an instrument as the channel wants them, whatever the instrument
+            if channel /= 3 && isWave tokens /= (channel == 2)
+                then Left (place ++ ": program " ++ show v ++ " is " ++ (if isWave tokens then "a wave instrument: it can only be used on the track 'wave'" else "not a wave instrument: the track 'wave' cannot use it"))
+                else Right ()
             go rest (out1 ++ tokens) current1 now1
         On v -> do
             if t < now then Left (place ++ ": two notes sound together at tick " ++ show t ++ "; a channel plays one note at a time") else Right ()
@@ -139,6 +145,12 @@ readSong fileName smf quarter lengths instruments = do
                 let scaled = [(round (t * toInteger quarter % toInteger (smfDivision smf)) :: Integer, what) | Event t what <- events]
                     end = maximum (0 : map fst scaled)
                     (parts, loop, unterminated) = foldl collectParts ([], Nothing, False) scaled
+                case [s | (_, Marker s) <- scaled, "pattern" `isPrefixOf` s, not (all isDigit (trim (drop 7 s)))] of
+                    s : _ -> Left (fileName ++ ", " ++ name ++ ": marker " ++ show s ++ " is not written \"pattern N\"")
+                    [] -> Right ()
+                if loop == Just (length parts) && not (null parts)
+                    then Left (fileName ++ ", " ++ name ++ ": the marker \"loop\" comes after the last pattern")
+                    else Right ()
                 if null parts
                     then Right Nothing
                     else do
@@ -151,7 +163,7 @@ readSong fileName smf quarter lengths instruments = do
         let events' = case events of
                 Ev first _ : _ | first <= t -> events
                 _ -> Ev t Start : events
-        tokens <- patternTokens events' stop lengths (c == (3 :: Int)) instruments (fileName ++ ", " ++ name ++ ", pattern " ++ show number)
+        tokens <- patternTokens events' stop lengths c instruments (fileName ++ ", " ++ name ++ ", pattern " ++ show number)
         Right (number, tokens)
 
     -- parts: (pattern number, start, events), oldest first
@@ -176,9 +188,11 @@ readSong fileName smf quarter lengths instruments = do
             let parts' = if null parts then [(0, 0, [])] else parts
              in init parts' ++ [addTo (last parts') ev]
         addTo (n, s, evs) ev = (n, s, evs ++ [ev])
-    patternNumber s = case filter (not . isSpace) s of
+    -- "pattern" alone is a pattern without number
+    patternNumber s = case trim s of
         digits | not (null digits), all isDigit digits -> read digits
         _ -> 0
+    trim = dropWhile isSpace . reverse . dropWhile isSpace . reverse
 
 data Song = Song
     { songName :: String
@@ -207,6 +221,10 @@ settingsOf :: FilePath -> Settings -> Convert ([(String, [Int])], [String], Inst
 settingsOf path settings = do
     lengthsTable <- field settings "note_lengths" >>= asTable
     lengthTables <- mapM (\(name, v) -> (,) name <$> (asList v >>= mapM asInt)) (entries lengthsTable)
+    -- a length is chosen by a command that holds its place in the table in four bits
+    case [name | (name, table) <- lengthTables, length table > 16] of
+        name : _ -> failAt path ("note_lengths." ++ name ++ " has more than 16 lengths: the driver can select 16")
+        [] -> Right ()
     layout <- field settings "layout" >>= asTable
     lengthOrder <- field layout "note_lengths" >>= asList >>= mapM asText
     order <- field layout "order" >>= asList >>= mapM asText >>= mapM entry

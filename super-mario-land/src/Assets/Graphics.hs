@@ -8,6 +8,7 @@ module Assets.Graphics
     ) where
 
 import Assets.Input
+import Control.Exception (SomeException, evaluate, try)
 import Assets.Settings
 import Formats.Png
 import Formats.Tiles
@@ -20,7 +21,15 @@ folder = "assets/graphics/"
 readTiles :: Inputs -> FilePath -> IO (Convert [[Int]])
 readTiles inputs path = do
     bytes <- readInput inputs path
-    pure (bytes >>= \b -> at path (readPng b >>= toShades >>= tilesOf))
+    case bytes of
+        Left problems -> pure (Left problems)
+        Right b -> do
+            let result = readPng b >>= toShades >>= tilesOf
+            -- a damaged file can make the decoder fail late: find out here, where the file is known
+            checked <- try (evaluate (either length (sum . map sum) result))
+            pure $ case checked of
+                Left e -> failAt path ("the picture cannot be decoded: " ++ takeWhile (/= '\n') (show (e :: SomeException)))
+                Right _ -> at path result
 
 convert :: Inputs -> IO (Convert Source)
 convert inputs = do
@@ -39,6 +48,7 @@ convert inputs = do
             tiles <- readTiles inputs path
             pure $ do
                 all' <- tiles
+                if count < 1 then failAt (folder ++ "graphics.toml") (name ++ ": tiles must be 1 or more") else Right ()
                 if length all' < count
                     then failAt path (show (length all') ++ " tiles, but the program loads " ++ show count)
                     else Right ()

@@ -20,8 +20,12 @@ Certains textes placés dans les pistes reproduisent des choix du fichier d'orig
 
 Ils sont inutiles pour une musique nouvelle, et tout autre texte est ignoré. Un séquenceur qui les supprime donne un morceau valable, mais plus une ROM identique.
 
+## Conversion
+
+`super-mario-land/formats/Formats/Smf.hs` lit le fichier MIDI (notes, changements de programme, noms de piste, textes et marqueurs ; le reste est ignoré), `src/Assets/Music.hs` en fait les sections `Note Lengths` et `Songs`. Dans `songs.toml`, `layout.note_lengths` donne l'ordre des tables de durées dans la ROM et `layout.order` celui des en-têtes et des données de morceaux ; ce qui n'est pas cité suit, par ordre alphabétique.
+
 ## Pilote
 
-`src/Game/Audio/Sequencer.hs` lit les motifs, `src/Game/Audio/Driver.hs` est appelé par le timer. Le jeu demande un son en écrivant un numéro dans `wSongRequest`, `wSfxRequest`, `wWaveSfxRequest` ou `wNoiseSfxRequest` ; les constantes `SONG_*`, `SFX_*` et `NOISE_*` sont dans `src/Game/Include/Audio.hs`. Un bruitage prend le canal à la musique, qui continue en silence.
+`super-mario-land/src/Game/Audio/Sequencer.hs` lit les motifs, `super-mario-land/src/Game/Audio/Driver.hs` est appelé par le timer. Le jeu demande un son en écrivant un numéro dans `wSongRequest`, `wSfxRequest`, `wWaveSfxRequest` ou `wNoiseSfxRequest` ; les constantes `SONG_*`, `SFX_*` et `NOISE_*` sont dans `super-mario-land/src/Game/Include/Audio.hs`. Un bruitage prend le canal à la musique, qui continue en silence.
 
-Les bruitages sont écrits à la main dans `src/Game/Audio/SfxSquare.hs` et `SfxNoise.hs` : valeurs de départ des registres, puis une petite routine appelée à chaque tic. Ils n'ont pas de format d'édition séparé.
+Les bruitages sont écrits à la main dans `super-mario-land/src/Game/Audio/SfxSquare.hs` et `SfxNoise.hs` : valeurs de départ des registres, puis une petite routine appelée à chaque tic. Ils n'ont pas de format d'édition séparé.

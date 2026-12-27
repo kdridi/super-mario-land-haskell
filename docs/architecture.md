@@ -15,14 +15,14 @@ Un appel vers une autre banque s'écrit avec `bank_enter (bank Routine)` puis `b
 
 ## Une image du jeu
 
-1. L'interruption VBlank (`src/Game/System/Interrupts.hs`) fait tout ce qui écrit en mémoire vidéo : colonne de décor, bloc touché, vies, sprites, score, temps, tuile animée. Tout doit tenir dans la durée du VBlank ; c'est pourquoi le score attend quand une colonne est copiée.
+1. L'interruption VBlank (`super-mario-land/src/Game/System/Interrupts.hs`) fait tout ce qui écrit en mémoire vidéo : colonne de décor, bloc touché, vies, sprites, score, temps, tuile animée. Tout doit tenir dans la durée du VBlank ; c'est pourquoi le score attend quand une colonne est copiée.
 2. L'interruption STAT règle le défilement sous la barre d'état. Au game over, elle affiche aussi le bandeau.
 3. L'interruption du timer joue le son, 64 fois par seconde ; quand le temps presse, le timer accélère et la musique avec lui.
 4. `MainLoop` lit la manette, traite la pause, décompte deux minuteries, puis appelle la routine de l'état courant (`hGameState`) par une table de sauts.
 
 ## Les états
 
-`hGameState` vaut une des constantes `GS_*` de `src/Game/Include/States.hs`. Changer d'état revient à écrire cette variable. Enchaînements principaux :
+`hGameState` vaut une des constantes `GS_*` de `super-mario-land/src/Game/Include/States.hs`. Changer d'état revient à écrire cette variable. Enchaînements principaux :
 
 - **Partie** : `TITLE_SETUP` → `TITLE_MENU` → `GAME_START` → `RESTART_LEVEL` → `IN_LEVEL` (ou `VEHICLE` pour 2-3 et 4-3).
 - **Vie perdue** : `DEATH_FIGURE` → `DEATH_FALL` → `RESTART_WAIT` → `RESTART_LEVEL`, ou `GAME_OVER`.
@@ -31,7 +31,7 @@ Un appel vers une autre banque s'écrit avec `bank_enter (bank Routine)` puis `b
 
 ## Mémoire vive
 
-Toutes les variables sont nommées dans `src/Game/Ram.hs`. Les grands ensembles :
+Toutes les variables sont nommées dans `super-mario-land/src/Game/Ram.hs`. Les grands ensembles :
 
 | Adresse | Contenu |
 |---|---|
@@ -48,4 +48,4 @@ Les adresses sont fixes : quelques routines effacent des plages entières ou sup
 
 ## Le joueur
 
-`src/player/` : `Buttons.hs` transforme la manette en intentions, `Momentum.hs` donne l'inertie, `Jump.hs` suit la table du saut, `Floor.hs`, `Walls.hs` et `HeadBump.hs` sondent le décor, `Contact.hs` règle les rencontres avec les objets. Le joueur ne dépasse pas X = 80 à l'écran : au-delà, c'est le décor qui défile. Le jeu ne revient jamais en arrière.
+`super-mario-land/src/Game/Player/` : `Buttons.hs` transforme la manette en intentions, `Momentum.hs` donne l'inertie, `Jump.hs` suit la table du saut, `Floor.hs`, `Walls.hs` et `HeadBump.hs` sondent le décor, `Contact.hs` règle les rencontres avec les objets. Le joueur ne dépasse pas X = 80 à l'écran : au-delà, c'est le décor qui défile. Le jeu ne revient jamais en arrière.

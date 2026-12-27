@@ -1,7 +1,8 @@
 -- | Read a map saved by the Tiled editor (.tmx): size, the first tile layer, object layers and properties.
 --
--- Only what a map of fixed-size tiles needs is read, and what is not understood is refused rather than guessed:
--- the tile layer must be saved as CSV, the map must not be infinite.
+-- Only what a map of fixed-size tiles needs is read, and what would be lost is refused rather than dropped: the
+-- map has one tile set and one tile layer, saved as CSV; it is not infinite; it has no group layer; its object
+-- layers have different names.
 module Formats.Tiled
     ( TiledMap (..)
     , TiledObject (..)
@@ -51,9 +52,14 @@ readTiled bytes = do
     if attr "infinite" root `notElem` [Nothing, Just "0"] then Left "infinite maps are not supported: switch it off in the map properties" else Right ()
     width <- number root "width"
     height <- number root "height"
-    tileset <- maybe (Left "the map has no tile set") Right (findChild (name "tileset") root)
+    if null (findChildren (name "group") root) then Right () else Left "group layers are not supported: move the layers out of the group"
+    tileset <- case findChildren (name "tileset") root of
+        [t] -> Right t
+        ts -> Left ("the map uses " ++ show (length ts) ++ " tile sets; one is expected")
     first <- number tileset "firstgid"
-    layer <- maybe (Left "the map has no tile layer") Right (findChild (name "layer") root)
+    layer <- case findChildren (name "layer") root of
+        [l] -> Right l
+        ls -> Left ("the map has " ++ show (length ls) ++ " tile layers; one is expected")
     content <- maybe (Left "the tile layer has no data") Right (findChild (name "data") layer)
     if attr "encoding" content /= Just "csv" || attr "compression" content /= Nothing
         then Left "set the tile layer format to CSV in Tiled"
@@ -63,6 +69,9 @@ readTiled bytes = do
         then Left ("the tile layer holds " ++ show (length cells) ++ " cells, not " ++ show width ++ " x " ++ show height)
         else Right ()
     groups <- mapM group (findChildren (name "objectgroup") root)
+    case [n | (i, (n, _)) <- zip [0 :: Int ..] groups, n `elem` map fst (take i groups)] of
+        n : _ -> Left ("two object layers are named " ++ show n)
+        [] -> Right ()
     Right (TiledMap width height first cells (properties root) groups)
   where
     name s = QName s Nothing Nothing

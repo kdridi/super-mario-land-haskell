@@ -271,12 +271,16 @@ measureSource global (Source name ownConstants sections) = (constDiags ++ concat
 type Placement = Map.Map String (Int, Integer)
 
 place :: [BankPlan] -> [Measured] -> ([Diag], Placement)
-place plans measured = (duplicates ++ concat planDiags ++ unplaced ++ ramDiags, Map.fromList (concat placed ++ ramPlaced))
+place plans measured = (duplicates ++ placedTwice ++ concat planDiags ++ unplaced ++ ramDiags, Map.fromList (concat placed ++ ramPlaced))
   where
     byName = Map.fromList [(secName (mSection m), m) | m <- measured]
     duplicates =
         [ Diag (sectionLoc m) ("section " ++ show n ++ " is defined more than once")
         | (n, m : _ : _) <- Map.toList (Map.fromListWith (flip (++)) [(secName (mSection m), [m]) | m <- measured])
+        ]
+    placedTwice =
+        [ Diag (maybe [] sectionLoc (Map.lookup n byName)) ("section " ++ show n ++ " is placed " ++ show (length ps) ++ " times: name it once in the placement")
+        | (n, ps@(_ : _ : _)) <- Map.toList (Map.fromListWith (++) [(n, [()]) | Place n <- concatMap planPlaces plans])
         ]
     (planDiags, placed) = unzip (map onePlan plans)
     placedNames = Map.fromList [(n, ()) | Place n <- concatMap planPlaces plans]
@@ -312,6 +316,10 @@ place plans measured = (duplicates ++ concat planDiags ++ unplaced ++ ramDiags, 
                                     [ Diag (sectionLoc m) (where_ ++ " is full: section " ++ show name ++ " (" ++ show (mSize m) ++ " bytes) would end at " ++ hex4 end ++ ", " ++ show (end - regionEnd region) ++ " bytes past the end of the bank")
                                     | end > regionEnd region
                                     ]
+                                        ++ [ Diag (sectionLoc m) ("section " ++ show name ++ " is declared at " ++ hex4 a ++ ", but its place in " ++ where_ ++ " is " ++ hex4 cursor)
+                                           | Just a <- [secAddress (mSection m)]
+                                           , a /= cursor
+                                           ]
                              in (end, "section " ++ show name, over ++ ds', (name, (bank, cursor)) : out')
          in (reverse ds, reverse out)
 
@@ -339,7 +347,9 @@ sectionLoc m = case mItems m of
     [] -> []
 
 hex4 :: Integer -> String
-hex4 v = '$' : replicate (4 - length digits) '0' ++ digits
+hex4 v
+    | v < 0 = '-' : hex4 (negate v)
+    | otherwise = '$' : replicate (4 - length digits) '0' ++ digits
   where
     digits = go v ""
     go n acc
@@ -375,6 +385,10 @@ link (Program includes sources layout fill)
         | (name, (_, _, loc1) : (_, _, loc2) : _) <- Map.toList (Map.fromListWith (flip (++)) [(n, [v]) | (n, v) <- labelList])
         ]
             ++ [Diag [loc] (name ++ " is both a label and a constant") | (name, (_, _, loc)) <- Map.toList labels, Map.member name globalConsts]
+            -- a constant of a module would hide the label, in that module only
+            ++ [ Diag [loc] (name ++ " is both a label and a constant of module " ++ moduleName)
+               | ((moduleName, name), loc) <- Map.toList (Map.fromList [((mModule m, name), loc) | m <- measured, name <- Map.keys (Map.difference (mConsts m) globalConsts), Just (_, _, loc) <- [Map.lookup name labels]])
+               ]
     symbols = sortOn (\s -> (symBank s, symAddress s, symName s)) [Symbol n b a loc | (n, (b, a, loc)) <- Map.toList labels]
 
     envFor m scope here =
@@ -426,7 +440,7 @@ link (Program includes sources layout fill)
                     then Left ("dw: " ++ show v ++ " does not fit in 16 bits")
                     else let w = v `mod` 65536 in Right [fromInteger (w `mod` 256), fromInteger (w `div` 256)]
             dbBytes x = case x of
-                Str s -> map fromInteger <$> encodeText (mChars m) s
+                Str s -> encodeText (mChars m) s >>= mapM (\v -> if v < 0 || v > 255 then Left ("db: the character map gives " ++ show v ++ ", which is not a byte") else Right (fromInteger v))
                 _ -> byte "db" x
          in case item of
                 Op _ -> inRom (either bad sized (concat <$> mapM (pieceBytes value (here + toInteger size)) pieces))
@@ -436,7 +450,7 @@ link (Program includes sources layout fill)
                 Db xs -> inRom (either bad sized (concat <$> mapM dbBytes xs))
                 Dw xs -> inRom (either bad sized (concat <$> mapM word xs))
                 Ds _ filler
-                    | not rom -> Right []
+                    | not rom -> maybe (Right []) (const (bad "RAM cannot be given a value: write ds without one")) filler
                     | otherwise -> case filler of
                         Nothing -> Right (replicate size fill)
                         Just x -> either bad (\b -> Right (concat (replicate size b))) (byte "ds" x)
@@ -454,7 +468,8 @@ link (Program includes sources layout fill)
     banksUsed = maximum (1 : [planBank p | p <- layout]) + 1
     bankCount = head [n | n <- iterate (* 2) 2, n >= banksUsed]
     bankDiags = [Diag [] ("bank " ++ show (planBank p) ++ " is planned twice") | (p, q) <- zip sortedPlans (drop 1 sortedPlans), planBank p == planBank q]
-        ++ [Diag [] (show (planRegion p) ++ " cannot be bank " ++ show (planBank p)) | p <- layout, (planRegion p == ROM0) /= (planBank p == 0) || not (isRom (planRegion p))]
+        ++ [Diag [] (show (planRegion p) ++ " cannot be bank " ++ show (planBank p)) | p <- layout, (planRegion p == ROM0) /= (planBank p == 0) || not (isRom (planRegion p)) || planBank p < 0]
+            ++ [Diag [] ("the fill value " ++ show fill ++ " is not a byte (0 to 255)") | fill < 0 || fill > 255]
     sortedPlans = sortOn planBank layout
     rom = B.concat [bankBytes b | b <- [0 .. bankCount - 1]]
     bankBytes b =

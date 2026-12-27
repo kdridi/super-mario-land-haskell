@@ -76,6 +76,9 @@ readLevel path m = do
         then failAt path ("the map must have " ++ show rows ++ " rows and a multiple of " ++ show columns ++ " columns")
         else Right ()
     cells <- mapM cell (zip [0 ..] (mapCells m))
+    case [n | (n, _) <- mapObjectLayers m, n `notElem` ["Enemies", "Pipes", "Blocks"]] of
+        n : _ -> failAt path ("object layer " ++ show n ++ " is not one of Enemies, Pipes, Blocks: its objects would be lost")
+        [] -> Right ()
     Right (Level path (mapWidth m) cells (mapWidth m `div` columns) (mapProperties m) (mapObjectLayers m))
   where
     cell (i, g) =
@@ -199,6 +202,10 @@ settingsOf path settings = do
 
 build :: FilePath -> [LevelBank] -> Map.Map String Level -> Convert Source
 build settingsPath banks levels = do
+    -- objects that the game has no list for must not be dropped in silence
+    case [(lvPath lv, layer) | (key, lv) <- Map.toList levels, key `notElem` places, layer <- ["Enemies", "Pipes", "Blocks"], layer /= "Blocks" || key /= "Title", not (null (objectsOf lv layer))] of
+        (path, layer) : _ -> failAt path ("this map is not a level: the objects of its layer " ++ layer ++ " would not be stored")
+        [] -> Right ()
     bankSections <- concat <$> mapM oneBank banks
     lists <- sideLists
     Right (Source "assets/levels" [] (bankSections ++ [lists]))
@@ -208,6 +215,9 @@ build settingsPath banks levels = do
     oneBank (LevelBank name keys order) = do
         mine <- mapM (\k -> (,) k <$> level k) keys
         listed <- mapM (\(k, n) -> (\lv -> (k, lv, n)) <$> level k) order
+        case [k ++ ":" ++ show n | (k, lv, n) <- listed, k `notElem` keys || n >= lvScreens lv] of
+            ref : _ -> failAt settingsPath ("banks." ++ name ++ ".screen_order: " ++ ref ++ " is not a screen of a map of this bank")
+            [] -> Right ()
         let wanted = [(k, lv, n) | (k, lv, n) <- listed, n < lvScreens lv] ++ [(k, lv, n) | (k, lv) <- mine, n <- [0 .. lvScreens lv - 1]]
             -- the first screen with a given content gives its name to that content
             (pool, stored) = foldl add (Map.empty, []) wanted
@@ -277,6 +287,9 @@ tilesetPictures inputs = do
     loaded <- mapM (\n -> fmap ((,) n) <$> readTiles inputs ("assets/graphics/" ++ n ++ ".png")) names
     pure $ do
         tiles <- Map.fromList <$> collect loaded
+        case [n | (n, need) <- [("background", 128), ("common", 256), ("title", 80), ("title_menu", 23)] ++ concat [[("world" ++ show w ++ "_sprites", 61), ("world" ++ show w ++ "_background", 63)] | w <- [2 .. 4 :: Int]], length (tiles Map.! n) < (need :: Int)] of
+            n : _ -> failAt ("assets/graphics/" ++ n ++ ".png") "the picture has fewer tiles than the tile sets of the level editor take from it"
+            [] -> Right ()
         let t n = tiles Map.! n
             world :: Int -> [[Int]]
             world w =

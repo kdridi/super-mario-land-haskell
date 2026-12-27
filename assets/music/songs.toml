@@ -1,4 +1,4 @@
-# Songs of the game. The order here is not the song number: that is the place in SongTable (src/audio/songs.asm).
+# Songs of the game. The order here is not the song number: that is the place in SongTable (super-mario-land/src/Game/Audio/Songs.hs).
 # quarter = sound ticks in a quarter note (the driver runs at 64 ticks per second, faster when time runs out).
 
 [note_lengths]

@@ -19,7 +19,9 @@ import GameBoy.Link
 import SM83.Types
 
 hex :: Int -> Integer -> String
-hex width v = replicate (width - length digits) '0' ++ digits
+hex width v
+    | v < 0 = '-' : hex width (negate v)
+    | otherwise = replicate (width - length digits) '0' ++ digits
   where
     digits = go v ""
     go n acc

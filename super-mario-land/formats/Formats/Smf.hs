@@ -56,6 +56,7 @@ file = do
     _count <- getWord16be
     division <- getWord16be
     when (division .&. 0x8000 /= 0) (fail "SMPTE time division is not supported")
+    when (division == 0) (fail "the header gives 0 ticks in a quarter note")
     skip (fromIntegral headerLength - 6)
     Smf (fromIntegral division) <$> chunks
   where

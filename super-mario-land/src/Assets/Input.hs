@@ -14,10 +14,10 @@ module Assets.Input
 import Control.Exception (IOException, try)
 import Data.ByteString qualified as B
 import Data.IORef
-import Data.List (isInfixOf, isPrefixOf, sort)
+import Data.List (sort)
 import GameBoy.Link (Diag (..))
 import SM83.Types (Loc (..))
-import System.FilePath (isAbsolute, (</>))
+import System.FilePath ((</>))
 
 data Inputs = Inputs FilePath (IORef [FilePath])
 
@@ -39,14 +39,19 @@ at path = either (failAt path) Right
 -- | The bytes of a file of the project, named from the root of the project with forward slashes.
 readInput :: Inputs -> FilePath -> IO (Convert B.ByteString)
 readInput (Inputs root seen) path
-    | isAbsolute path || ".." `isInfixOf` path || "/" `isPrefixOf` path || ':' `elem` path =
-        pure (failAt path "an asset must be named from the root of the project, without \"..\"")
+    | any (`elem` path) "\\:" || any (`elem` ["", ".", ".."]) (parts path) =
+        pure (failAt path "an asset is named from the root of the project, with forward slashes and without \"..\"")
     | otherwise = do
         modifyIORef' seen (path :)
         result <- try (B.readFile (root </> path))
         pure $ case result of
             Right bytes -> Right bytes
             Left e -> failAt path ("cannot read the file: " ++ show (e :: IOException))
+
+parts :: FilePath -> [String]
+parts s = case break (== '/') s of
+    (a, []) -> [a]
+    (a, _ : rest) -> a : parts rest
 
 -- | The files read so far, without repetition, in alphabetical order.
 inputsRead :: Inputs -> IO [FilePath]

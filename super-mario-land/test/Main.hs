@@ -122,6 +122,7 @@ tiled =
         , testCase "an infinite map is refused" (expectLeft "infinite" (fmap mapWidth (readTiled (tmx "infinite=\"1\"" "encoding=\"csv\"" "1,2,0,45"))))
         , testCase "a layer with the wrong number of cells is refused" (expectLeft "3 cells" (fmap mapWidth (readTiled (tmx "" "encoding=\"csv\"" "1,2,0"))))
         , testCase "a cell that is not a number is refused" (expectLeft "tile number" (fmap mapWidth (readTiled (tmx "" "encoding=\"csv\"" "1,2,x,4"))))
+        , testCase "a second tile layer is refused" (expectLeft "2 tile layers" (fmap mapWidth (readTiled (BC.pack (concatMap (\l -> if "</layer>" `isInfixOf` l then l ++ "\n <layer id=\"9\" name=\"More\" width=\"2\" height=\"2\"><data encoding=\"csv\">1,1,1,1</data></layer>" else l ++ "\n") (lines (BC.unpack (tmx "" "encoding=\"csv\"" "1,2,0,45"))))))))
         , testCase "a file that is not XML is refused" (assertBool "" (isLeft (fmap mapWidth (readTiled (BC.pack "not a map")))))
         , testCase "every map of the game is read" $ do
             names <- filter (".tmx" `isInfixOf`) <$> listDirectory (root </> "assets/levels")
@@ -168,6 +169,7 @@ midi =
                             ]
                 Left why -> assertFailure why
         , testCase "bytes that are not a MIDI file are refused" (expectLeft "not a MIDI file" (fmap smfDivision (readSmf (BC.pack "RIFF....WAVE"))))
+        , testCase "a header with 0 ticks in a quarter note is refused" (expectLeft "0 ticks" (fmap smfDivision (readSmf (B.concat [B.take 12 (smf []), B.pack [0, 0], B.drop 14 (smf [])]))))
         , testCase "a track cut short is refused" (assertBool "" (isLeft (fmap smfDivision (readSmf (B.take 26 (smf [0x00, 0x90, 0x3C, 0x64, 0x00, 0xFF, 0x2F, 0x00]))))))
         , testCase "every song of the game is read" $ do
             names <- filter (".mid" `isInfixOf`) <$> listDirectory (root </> "assets/music")
@@ -198,7 +200,7 @@ inputs =
         "inputs"
         [ testCase "a path that leaves the project is refused" $ do
             i <- newInputs root
-            results <- mapM (readInput i) ["../outside.txt", "assets/../../x", "C:/Windows/win.ini", "/etc/passwd"]
+            results <- mapM (readInput i) ["../outside.txt", "assets/../../x", "C:/Windows/win.ini", "/etc/passwd", "\\Windows\\win.ini", "assets\\graphics\\title.png", "assets//x", ""]
             forM_ results $ \r -> assertBool "refused" (either (const True) (const False) r)
         , testCase "the files read are listed" $ do
             i <- newInputs root
@@ -273,6 +275,14 @@ game =
             case result of
                 Left problems -> assertBool (unlines (map renderDiag problems)) (any (("assets/graphics/title.png" `isInfixOf`) . renderDiag) problems)
                 Right _ -> assertFailure "the build went through"
+        , testCase "an object layer the game does not know stops the build" $ withCopy $ \dir -> do
+            let path = dir </> "assets/levels/level_1_1.tmx"
+            text <- BC.unpack <$> B.readFile path
+            B.writeFile path (BC.pack (replaceFirst "name=\"Enemies\"" "name=\"Ennemies\"" text))
+            result <- buildRom dir False
+            case result of
+                Left problems -> assertBool (unlines (map renderDiag problems)) (any (("object layer \"Ennemies\"" `isInfixOf`) . renderDiag) problems)
+                Right _ -> assertFailure "the build went through"
         , testCase "a missing asset stops the build and names the file" $ withCopy $ \dir -> do
             removeFile (dir </> "assets/levels/level_1_1.tmx")
             result <- buildRom dir False
@@ -283,6 +293,12 @@ game =
             built <- buildIn root
             assertBool "statements" (length (linkedStatements (builtLinked built)) > 10000)
         ]
+
+replaceFirst :: String -> String -> String -> String
+replaceFirst old new text
+    | null text = text
+    | take (length old) text == old = new ++ drop (length old) text
+    | otherwise = head text : replaceFirst old new (tail text)
 
 sml :: [String] -> IO (ExitCode, String, String)
 sml arguments = readProcessWithExitCode "sml" (["--root", root] ++ arguments) ""
@@ -297,6 +313,9 @@ commandLine =
         , testCase "where gives the Haskell line of an address" $ do
             (code, out, _) <- sml ["where", "00:0150"]
             assertBool out (code == ExitSuccess && "src/Game/System/Header.hs" `isInfixOf` out)
+        , testCase "where fails on an address outside the image" $ do
+            (code, _, err) <- sml ["where", "07:4000"]
+            assertBool err (code == ExitFailure 1 && "outside the image" `isInfixOf` err)
         , testCase "where fails on something that is no address" $ do
             (code, _, err) <- sml ["where", "nonsense"]
             assertBool err (code == ExitFailure 1 && "not an address" `isInfixOf` err)

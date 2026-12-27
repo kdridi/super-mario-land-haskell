@@ -30,7 +30,7 @@ Il faut, sous Windows, **GHC 9.6.7** et **cabal-install 3.16** (voir [docs/const
 .\build.cmd
 ```
 
-La première fois, cabal télécharge et compile les bibliothèques (il faut le réseau, une fois : `cabal update` puis `cabal build all --only-download` ; ensuite tout se fait hors ligne). Résultat dans `build/` :
+La première fois, cabal télécharge et compile les bibliothèques (il faut le réseau, une fois : `cabal update` puis `cabal build all --only-download` ; ensuite tout se fait sans réseau). Résultat dans `build/` :
 
 | Fichier | Contenu |
 |---|---|

@@ -9,7 +9,7 @@ module Formats.Png
 
 import Codec.Picture hiding (readPng)
 import Codec.Picture.Png (decodePngWithPaletteAndMetadata)
-import Codec.Picture.Types (PalettedImage (..), palettedAsImage)
+import Codec.Picture.Types (Palette' (..), PalettedImage (..), palettedAsImage)
 import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Vector.Storable qualified as V
@@ -30,9 +30,12 @@ data Picture = Picture
 readPng :: B.ByteString -> Either String Picture
 readPng bytes
     | B.take 8 bytes /= B.pack [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] = Left "not a PNG file"
+    | colourKey = Left "a grey or true-colour PNG with one colour marked transparent is not supported: save it with a palette or with an alpha channel"
     | otherwise = do
         (image, _) <- decodePngWithPaletteAndMetadata bytes
         case image of
+            PalettedRGB8 indices palette | outside indices (_paletteSize palette) -> Left "a pixel uses a colour number that the palette does not have"
+            PalettedRGBA8 indices palette | outside indices (_paletteSize palette) -> Left "a pixel uses a colour number that the palette does not have"
             PalettedRGB8 indices palette -> Right (rows indices (\i -> opaque (pixelAt (palettedAsImage palette) (fromIntegral i) 0)))
             PalettedRGBA8 indices palette -> Right (rows indices (\i -> rgba (pixelAt (palettedAsImage palette) (fromIntegral i) 0)))
             TrueColorImage dynamic -> case dynamic of
@@ -47,6 +50,14 @@ readPng bytes
                 _ -> Left "a PNG picture of a kind this reader does not know"
             _ -> Left "a PNG picture of a kind this reader does not know"
   where
+    outside indices size = V.any (\i -> fromIntegral i >= size) (imageData indices)
+    -- colour type 0 (grey) or 2 (true colour) with a tRNS chunk: the decoder does not apply it as the format says
+    colourKey = B.length bytes > 25 && B.index bytes 25 `elem` [0, 2] && elem "tRNS" (chunkNames 8)
+    chunkNames at
+        | at + 8 > B.length bytes = []
+        | otherwise =
+            let size = B.foldl' (\acc b -> acc * 256 + fromIntegral b) (0 :: Int) (B.take 4 (B.drop at bytes))
+             in map (toEnum . fromIntegral) (B.unpack (B.take 4 (B.drop (at + 4) bytes))) : chunkNames (at + 12 + size)
     rows :: Pixel p => Image p -> (p -> Colour) -> Picture
     rows img f = Picture w h [[f (pixelAt img x y) | x <- [0 .. w - 1]] | y <- [0 .. h - 1]]
       where

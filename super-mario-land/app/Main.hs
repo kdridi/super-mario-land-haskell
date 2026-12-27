@@ -144,15 +144,24 @@ runCompare root witness = do
     case differing of
         [] | B.length ours == B.length theirs -> putStrLn "IDENTICAL: every byte equals the witness"
         [] -> failWith [printf "DIFFERENT: the sizes differ (%d built, %d witness)" (B.length ours) (B.length theirs)]
-        first : _ -> do
-            let (bank, address) = offsetAddress first
+        _ -> do
+            -- the checksums of the header change with any other byte: the first difference elsewhere is the cause
+            let sums = filter (`elem` [0x14D, 0x14E, 0x14F]) differing
+                first = head (filter (`notElem` sums) differing ++ differing)
+                (bank, address) = offsetAddress first
             failWith $
                 [ printf "DIFFERENT: first at offset $%05X (%02X:%04X): built $%02X, witness $%02X" first bank address (B.index ours first) (B.index theirs first)
-                , "  section: " ++ sectionAtOffset linked first
+                , "  cause:   " ++ cause first
                 ]
-                    ++ maybe ["  no statement produces this byte: it is outside every section, or in the cartridge header"] describe (findOffset linked first)
+                    ++ maybe ["  section: " ++ sectionAtOffset linked first, "  no statement produces this byte: it is outside every section, or written by the cartridge header"] describe (findOffset linked first)
+                    ++ [printf "  and %d byte(s) of the header checksums ($014D-$014F), which follow from the rest" (length sums) | not (null sums), first `notElem` sums]
                     ++ ["  sections with differences: " ++ unwords (dedup (map (show . sectionAtOffset linked) differing))]
   where
+    cause offset
+        | offset >= 0x134 && offset <= 0x14C = "the cartridge header: title, type, sizes or version (Game/Cartridge.hs)"
+        | offset >= 0x104 && offset <= 0x133 = "the logo of the cartridge header"
+        | offset >= 0x14D && offset <= 0x14F = "only the checksums differ: the header itself does"
+        | otherwise = "the statement below gives other bytes than the released image"
     dedup (a : rest) = a : dedup (filter (/= a) rest)
     dedup [] = []
 
@@ -168,6 +177,8 @@ runWhere :: FilePath -> String -> IO ()
 runWhere root text = do
     (bank, address) <- maybe (failWith ["error: " ++ show text ++ " is not an address: write bank:address (03:6A12) or a file offset (0xEA12)"]) pure (parseAddress text)
     b <- built root False
+    when (fileOffset bank address >= B.length (builtImage b)) $
+        failWith [printf "error: %s is outside the image, which has %d banks" text (B.length (builtImage b) `div` 0x4000)]
     printf "%02X:%04X (file offset $%05X)\n" bank address (fileOffset bank address)
     case findAddress (builtLinked b) bank address of
         Just found -> mapM_ putStrLn (describe found)
