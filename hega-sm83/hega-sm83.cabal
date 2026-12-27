@@ -1,0 +1,40 @@
+cabal-version:   3.4
+name:            hega-sm83
+version:         0.1.0.0
+synopsis:        SM83 (Game Boy CPU) assembly as Haskell data: statements, expressions, encoding
+description:
+    An assembler vocabulary embedded in Haskell (@ld a [hl]@), the statements it produces as plain data,
+    the evaluation of their expressions and the encoding of every SM83 instruction.
+    Knows nothing about any game, nor about cartridges and banks (see hega-gb).
+category:        Language
+build-type:      Simple
+
+common shared
+    default-language: GHC2021
+    ghc-options:      -Wall -Wcompat -Wno-name-shadowing -Wno-missing-pattern-synonym-signatures
+
+library
+    import:          shared
+    hs-source-dirs:  src
+    exposed-modules:
+        SM83
+        SM83.Asm
+        SM83.Encode
+        SM83.Expr
+        SM83.Size
+        SM83.Types
+    build-depends:
+        base        >=4.18 && <5,
+        containers  >=0.6  && <0.8
+
+test-suite hega-sm83-test
+    import:          shared
+    type:            exitcode-stdio-1.0
+    hs-source-dirs:  test
+    main-is:         Main.hs
+    build-depends:
+        base,
+        hega-sm83,
+        containers,
+        tasty        >=1.4  && <1.6,
+        tasty-hunit  >=0.10 && <0.11

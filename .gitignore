@@ -1,11 +1,9 @@
 # Sources and assets only: never a ROM, a save or a build result.
-build*/
-__pycache__/
+/build*/
+dist-newstyle/
+cabal.project.local
+cabal.project.local~
+/tmp/
 *.gb
 *.gbc
 *.sav
-*.sym
-*.map
-*.o
-*.hi
-*.exe

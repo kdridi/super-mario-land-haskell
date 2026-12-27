@@ -1,0 +1,190 @@
+cabal-version:   3.4
+name:            super-mario-land
+version:         0.1.0.0
+synopsis:        Super Mario Land (World, Rev A) as Haskell sources and editable assets
+description:
+    The program of the game written with hega-sm83, its historical memory layout, its cartridge parameters,
+    and the rules that turn its pictures, maps and songs into data. The executable @sml@ builds the ROM image.
+    Private study project: the game is copyrighted and must not be published.
+category:        Game
+build-type:      Simple
+
+common shared
+    default-language: GHC2021
+    ghc-options:      -Wall -Wcompat -Wno-name-shadowing -Wno-missing-pattern-synonym-signatures
+
+-- Readers of standard file formats. This library cannot see the modules of the game (it does not depend on them),
+-- so it can leave for a package of its own when a second game needs it.
+library formats
+    import:          shared
+    visibility:      private
+    hs-source-dirs:  formats
+    exposed-modules:
+        Formats.Png
+        Formats.Smf
+        Formats.Tiled
+        Formats.Tiles
+    build-depends:
+        base         >=4.18 && <5,
+        binary       >=0.8  && <0.9,
+        bytestring   >=0.11 && <0.13,
+        containers   >=0.6  && <0.8,
+        JuicyPixels  >=3.3.9 && <3.4,
+        text         >=2.0  && <2.2,
+        vector       >=0.13 && <0.14,
+        xml          >=1.3.14 && <1.4
+
+library
+    import:          shared
+    hs-source-dirs:  src
+    ghc-options:     -Wno-missing-signatures -Wno-unused-imports -Wno-type-defaults
+    exposed-modules:
+        Assets.Graphics
+        Assets.Input
+        Assets.Levels
+        Assets.Music
+        Assets.Settings
+        Game.Cartridge
+        Game.Layout
+        Game.Rom
+        Game.All
+        Game.Assets
+        Game.Audio.Driver
+        Game.Audio.Sequencer
+        Game.Audio.SfxCommon
+        Game.Audio.SfxNoise
+        Game.Audio.SfxSquare
+        Game.Audio.Songs
+        Game.Audio.Tables
+        Game.Bonus.Game
+        Game.Bonus.Prize
+        Game.Bonus.Screen
+        Game.Common
+        Game.Ending.Credits
+        Game.Ending.Ending
+        Game.Ending.WorldEnd
+        Game.Hud.Coins
+        Game.Hud.Lives
+        Game.Hud.Popups
+        Game.Hud.Score
+        Game.Hud.StatusBar
+        Game.Include
+        Game.Include.Audio
+        Game.Include.Charmap
+        Game.Include.Hardware
+        Game.Include.Level
+        Game.Include.ObjectFrames
+        Game.Include.Objects
+        Game.Include.Player
+        Game.Include.Screens
+        Game.Include.States
+        Game.Labels
+        Game.Level.ColumnDecoder
+        Game.Level.GameOver
+        Game.Level.InLevel
+        Game.Level.LevelEnd
+        Game.Level.Music
+        Game.Level.NextLevel
+        Game.Level.Restart
+        Game.Level.SideTables
+        Game.Level.StartDraw
+        Game.Level.Tables
+        Game.Level.TileAnimation
+        Game.Level.Timer
+        Game.Macros
+        Game.Objects.Data.Behaviour
+        Game.Objects.Data.Scripts
+        Game.Objects.Data.SpriteTables
+        Game.Objects.Data.Sprites
+        Game.Objects.Draw
+        Game.Objects.Events
+        Game.Objects.Movement
+        Game.Objects.Overlap
+        Game.Objects.Placement
+        Game.Objects.ScriptVm
+        Game.Objects.Slots
+        Game.Objects.Spawn
+        Game.Objects.TileProbes
+        Game.Player.Animation
+        Game.Player.Blocks
+        Game.Player.BumpUnderObject
+        Game.Player.Buttons
+        Game.Player.Contact
+        Game.Player.Death
+        Game.Player.Floor
+        Game.Player.HeadBump
+        Game.Player.Jump
+        Game.Player.Momentum
+        Game.Player.Pipes
+        Game.Player.Platforms
+        Game.Player.Power
+        Game.Player.Superball
+        Game.Player.Vehicle
+        Game.Player.Walls
+        Game.Ram
+        Game.Sprites.Metasprites
+        Game.Sprites.Records
+        Game.Sprites.SpriteBuffer
+        Game.System.Header
+        Game.System.Init
+        Game.System.Interrupts
+        Game.System.Joypad
+        Game.System.MainLoop
+        Game.System.Memory
+        Game.System.OamDma
+        Game.System.Pause
+        Game.System.Vectors
+        Game.System.Vram
+        Game.Title.Demo
+        Game.Title.GameStart
+        Game.Title.TitleScreen
+        Game.UnusedBytes
+    build-depends:
+        base         >=4.18 && <5,
+        bytestring,
+        containers,
+        directory    >=1.3  && <1.4,
+        filepath     >=1.4  && <1.6,
+        hega-gb,
+        hega-sm83,
+        super-mario-land:formats,
+        text,
+        toml-parser  >=2.0  && <2.1
+
+executable sml
+    import:          shared
+    hs-source-dirs:  app
+    main-is:         Main.hs
+    build-depends:
+        base,
+        bytestring,
+        containers,
+        cryptohash-sha256     >=0.11.102 && <0.12,
+        directory,
+        filepath,
+        hega-gb,
+        hega-sm83,
+        optparse-applicative  >=0.18 && <0.20,
+        super-mario-land,
+        super-mario-land:formats
+
+test-suite sml-test
+    import:          shared
+    type:            exitcode-stdio-1.0
+    hs-source-dirs:  test
+    main-is:         Main.hs
+    build-depends:
+        base,
+        bytestring,
+        containers,
+        cryptohash-sha256,
+        directory,
+        filepath,
+        hega-gb,
+        hega-sm83,
+        process      >=1.6 && <1.7,
+        super-mario-land,
+        super-mario-land:formats,
+        tasty        >=1.4  && <1.6,
+        tasty-hunit  >=0.10 && <0.11
+    build-tool-depends: super-mario-land:sml

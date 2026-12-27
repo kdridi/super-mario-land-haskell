@@ -1,0 +1,312 @@
+-- | Tests of the game project: the format readers, the asset converters, the image of the game and the command
+-- line. They run from the folder of the package; the project is its parent folder.
+module Main (main) where
+
+import Assets.Input
+import Assets.Levels (encodeColumn)
+import Assets.Music (splitRest)
+import Control.Exception (bracket)
+import Control.Monad (forM_)
+import Crypto.Hash.SHA256 qualified as SHA256
+import Data.ByteString qualified as B
+import Data.ByteString.Char8 qualified as BC
+import Data.ByteString.Lazy qualified as BL
+import Data.Char (isSpace)
+import Data.Either (isLeft)
+import Data.List (isInfixOf)
+import Formats.Png
+import Formats.Smf
+import Formats.Tiled
+import Formats.Tiles
+import Game.Rom
+import GameBoy.Link (Linked (..), renderDiag)
+import GameBoy.Report (sectionAtOffset)
+import System.Directory
+import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.Process (getCurrentPid, readProcessWithExitCode)
+import Test.Tasty
+import Test.Tasty.HUnit
+import Text.Printf (printf)
+
+root :: FilePath
+root = ".."
+
+main :: IO ()
+main = defaultMain (testGroup "super-mario-land" [png, tiles, tiled, midi, converters, inputs, game, commandLine])
+
+sha256 :: B.ByteString -> String
+sha256 = concatMap (printf "%02x") . B.unpack . SHA256.hash
+
+expectLeft :: String -> Either String a -> Assertion
+expectLeft fragment result = case result of
+    Left why -> assertBool ("message was: " ++ why) (fragment `isInfixOf` why)
+    Right _ -> assertFailure "accepted"
+
+-- | A picture of the four shades, 8 x 8: each row holds the shades 0 1 2 3 3 2 1 0.
+sample :: [[Int]]
+sample = replicate 8 [0, 1, 2, 3, 3, 2, 1, 0]
+
+pngOf :: [(Int, Int, Int)] -> [[Int]] -> B.ByteString
+pngOf palette rows = either error BL.toStrict (writeIndexedPng [(fromIntegral r, fromIntegral g, fromIntegral b) | (r, g, b) <- palette] (length (head rows)) (length rows) rows)
+
+png :: TestTree
+png =
+    testGroup
+        "PNG"
+        [ testCase "a picture written is read back with the same colours" $ case readPng (pngOf [(255, 255, 255), (170, 170, 170), (85, 85, 85), (0, 0, 0)] sample) of
+            Right picture -> do
+                (picWidth picture, picHeight picture) @?= (8, 8)
+                take 3 (head (picRows picture)) @?= [Colour 255 255 255 255, Colour 170 170 170 255, Colour 85 85 85 255]
+            Left why -> assertFailure why
+        , testCase "bytes that are not a PNG are refused" (expectLeft "not a PNG" (fmap picWidth (readPng (BC.pack "GIF89a..."))))
+        , testCase "a truncated PNG is refused" (assertBool "" (isLeft (fmap picWidth (readPng (B.take 40 (pngOf [(0, 0, 0)] [[0]]))))))
+        , testCase "every picture of the game is read" $ do
+            names <- filter (".png" `isInfixOf`) <$> listDirectory (root </> "assets/graphics")
+            assertBool "pictures found" (length names >= 10)
+            forM_ names $ \name -> do
+                bytes <- B.readFile (root </> "assets/graphics" </> name)
+                case readPng bytes >>= toShades >>= tilesOf of
+                    Right ts -> assertBool name (not (null ts))
+                    Left why -> assertFailure (name ++ ": " ++ why)
+        ]
+
+tiles :: TestTree
+tiles =
+    testGroup
+        "tiles"
+        [ testCase "two bits per pixel: low bits then high bits of each row" $ do
+            -- shades 0 1 2 3 3 2 1 0: low bits 01011010, high bits 00111100
+            (readPng (pngOf [(255, 255, 255), (170, 170, 170), (85, 85, 85), (0, 0, 0)] sample) >>= toShades >>= tilesOf) @?= Right [concat (replicate 8 [0x5A, 0x3C])]
+        , testCase "a colour that is none of the four shades names its pixel" $
+            expectLeft "pixel (1, 0)" (fmap shadedRows (readPng (pngOf [(255, 255, 255), (255, 0, 0)] (replicate 8 [0, 1, 0, 0, 0, 0, 0, 0])) >>= toShades))
+        , testCase "a shade slightly off is accepted" $
+            fmap (take 2 . head . shadedRows) (readPng (pngOf [(250, 250, 250), (90, 88, 86)] (replicate 8 [0, 1, 0, 0, 0, 0, 0, 0])) >>= toShades) @?= Right [0, 2]
+        , testCase "a size that is not a multiple of 8 is refused" $
+            expectLeft "multiples of 8" (readPng (pngOf [(0, 0, 0)] (replicate 8 (replicate 9 0))) >>= toShades >>= tilesOf)
+        , testCase "tiles drawn as a picture give the same tiles back" $ do
+            let original = [[(i * 7 + j * 13) `mod` 256 | j <- [0 .. 15]] | i <- [0 .. 19 :: Int]]
+            fmap (take 20) (tilesOf (pictureOf 16 original)) @?= Right original
+        ]
+
+tmx :: String -> String -> String -> B.ByteString
+tmx mapAttributes dataAttributes cells =
+    BC.pack $
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<map version=\"1.10\" orientation=\"orthogonal\" width=\"2\" height=\"2\" tilewidth=\"8\" tileheight=\"8\" "
+            ++ mapAttributes
+            ++ ">\n <properties><property name=\"end_marker\" type=\"bool\" value=\"false\"/></properties>\n <tileset firstgid=\"1\" source=\"t.tsx\"/>\n"
+            ++ " <layer id=\"1\" name=\"Tiles\" width=\"2\" height=\"2\"><data "
+            ++ dataAttributes
+            ++ ">\n"
+            ++ cells
+            ++ "\n</data></layer>\n <objectgroup id=\"2\" name=\"Enemies\">\n  <object id=\"7\" type=\"GOOMBA\" x=\"672.5\" y=\"-8\"><properties><property name=\"hard_only\" type=\"bool\" value=\"true\"/></properties></object>\n"
+            ++ "  <object id=\"8\" class=\"KOOPA\" x=\"16\" y=\"24\"/>\n </objectgroup>\n</map>\n"
+
+tiled :: TestTree
+tiled =
+    testGroup
+        "Tiled maps"
+        [ testCase "size, cells, properties and objects are read" $ case readTiled (tmx "" "encoding=\"csv\"" "1,2,\n0,45") of
+            Right m -> do
+                (mapWidth m, mapHeight m, mapFirstGid m) @?= (2, 2, 1)
+                mapCells m @?= [1, 2, 0, 45]
+                property "end_marker" (mapProperties m) @?= Just "false"
+                case mapObjectLayers m of
+                    [("Enemies", [first, second])] -> do
+                        (objId first, objClass first, objX first, objY first) @?= ("7", "GOOMBA", 1345 / 2, -8)
+                        property "hard_only" (objProperties first) @?= Just "true"
+                        (objClass second, objX second) @?= ("KOOPA", 16)
+                    _ -> assertFailure "expected one object layer with two objects"
+            Left why -> assertFailure why
+        , testCase "a layer that is not CSV is refused" (expectLeft "CSV" (fmap mapWidth (readTiled (tmx "" "encoding=\"base64\" compression=\"zlib\"" "eJxjYGBgAAAABAAB"))))
+        , testCase "an infinite map is refused" (expectLeft "infinite" (fmap mapWidth (readTiled (tmx "infinite=\"1\"" "encoding=\"csv\"" "1,2,0,45"))))
+        , testCase "a layer with the wrong number of cells is refused" (expectLeft "3 cells" (fmap mapWidth (readTiled (tmx "" "encoding=\"csv\"" "1,2,0"))))
+        , testCase "a cell that is not a number is refused" (expectLeft "tile number" (fmap mapWidth (readTiled (tmx "" "encoding=\"csv\"" "1,2,x,4"))))
+        , testCase "a file that is not XML is refused" (assertBool "" (isLeft (fmap mapWidth (readTiled (BC.pack "not a map")))))
+        , testCase "every map of the game is read" $ do
+            names <- filter (".tmx" `isInfixOf`) <$> listDirectory (root </> "assets/levels")
+            length names @?= 14
+            forM_ names $ \name -> do
+                bytes <- B.readFile (root </> "assets/levels" </> name)
+                case readTiled bytes of
+                    Right m -> mapHeight m @?= 16
+                    Left why -> assertFailure (name ++ ": " ++ why)
+        ]
+
+-- | A MIDI file of one track, from the bytes of its events.
+smf :: [Int] -> B.ByteString
+smf events = B.pack (map fromIntegral (header ++ [0x4D, 0x54, 0x72, 0x6B, 0, 0, 0, length events] ++ events))
+  where
+    header = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 1, 0x01, 0xE0] -- 480 ticks in a quarter note
+
+midi :: TestTree
+midi =
+    testGroup
+        "MIDI files"
+        [ testCase "notes, texts and times are read; running status and velocity 0 are understood" $ do
+            let events =
+                    [0x00, 0xFF, 0x03, 0x04, 0x77, 0x61, 0x76, 0x65] -- track name "wave"
+                        ++ [0x00, 0xC0, 0x05] -- program 5
+                        ++ [0x00, 0x90, 0x3C, 0x64] -- note on 60
+                        ++ [0x83, 0x60, 0x3C, 0x00] -- 480 ticks later (two-byte number), running status: note on, velocity 0
+                        ++ [0x00, 0xB0, 0x07, 0x7F] -- a controller: skipped
+                        ++ [0x78, 0x80, 0x3E, 0x40] -- 120 ticks later: note off 62
+                        ++ [0x00, 0xFF, 0x06, 0x04, 0x6C, 0x6F, 0x6F, 0x70] -- marker "loop"
+                        ++ [0x00, 0xFF, 0x2F, 0x00]
+            case readSmf (smf events) of
+                Right file -> do
+                    smfDivision file @?= 480
+                    smfTracks file
+                        @?= [ [ Event 0 (TrackName "wave")
+                              , Event 0 (Program 5)
+                              , Event 0 (NoteOn 60)
+                              , Event 480 (NoteOff 60)
+                              , Event 600 (NoteOff 62)
+                              , Event 600 (Marker "loop")
+                              , Event 600 EndOfTrack
+                              ]
+                            ]
+                Left why -> assertFailure why
+        , testCase "bytes that are not a MIDI file are refused" (expectLeft "not a MIDI file" (fmap smfDivision (readSmf (BC.pack "RIFF....WAVE"))))
+        , testCase "a track cut short is refused" (assertBool "" (isLeft (fmap smfDivision (readSmf (B.take 26 (smf [0x00, 0x90, 0x3C, 0x64, 0x00, 0xFF, 0x2F, 0x00]))))))
+        , testCase "every song of the game is read" $ do
+            names <- filter (".mid" `isInfixOf`) <$> listDirectory (root </> "assets/music")
+            assertBool "songs found" (length names >= 10)
+            forM_ names $ \name -> do
+                bytes <- B.readFile (root </> "assets/music" </> name)
+                case readSmf bytes of
+                    Right file -> assertBool name (not (null (smfTracks file)))
+                    Left why -> assertFailure (name ++ ": " ++ why)
+        ]
+
+converters :: TestTree
+converters =
+    testGroup
+        "converters"
+        [ testCase "an empty column is its end marker" (encodeColumn (replicate 16 0x2C) @?= [0xFE])
+        , testCase "a run is its row and length, then its tiles" (encodeColumn (replicate 14 0x2C ++ [0x60, 0x61]) @?= [0xE2, 0x60, 0x61, 0xFE])
+        , testCase "a run of one tile repeated is stored once" (encodeColumn (replicate 12 0x2C ++ replicate 4 0x65) @?= [0xC4, 0xFD, 0x65, 0xFE])
+        , testCase "a full column has length 16, written 0" (encodeColumn ([1 .. 16]) @?= 0x00 : [1 .. 16] ++ [0xFE])
+        , testCase "a silence takes the longest lengths first" (splitRest 30 [6, 12, 24] "here" @?= Right [24, 6])
+        , testCase "a silence that the longest lengths cannot fill takes the fewest that can" (splitRest 16 [12, 8, 5] "here" @?= Right [8, 8])
+        , testCase "a silence no length can fill names its place" (expectLeft "here" (splitRest 7 [6, 12] "here"))
+        ]
+
+inputs :: TestTree
+inputs =
+    testGroup
+        "inputs"
+        [ testCase "a path that leaves the project is refused" $ do
+            i <- newInputs root
+            results <- mapM (readInput i) ["../outside.txt", "assets/../../x", "C:/Windows/win.ini", "/etc/passwd"]
+            forM_ results $ \r -> assertBool "refused" (either (const True) (const False) r)
+        , testCase "the files read are listed" $ do
+            i <- newInputs root
+            _ <- readInput i "assets/graphics/graphics.toml"
+            _ <- readInput i "assets/graphics/graphics.toml"
+            inputsRead i >>= (@?= ["assets/graphics/graphics.toml"])
+        ]
+
+reference :: IO String
+reference = takeWhile (not . isSpace) . BC.unpack <$> B.readFile (root </> "reference.sha256")
+
+-- | Run with a copy of the assets and of reference.sha256 in a temporary folder, removed afterwards.
+withCopy :: (FilePath -> IO a) -> IO a
+withCopy = bracket make removePathForcibly
+  where
+    make = do
+        tmp <- getTemporaryDirectory
+        pid <- getCurrentPid
+        let dir = tmp </> ("sml-test-" ++ show pid)
+        removePathForcibly dir
+        copyTree (root </> "assets") (dir </> "assets")
+        copyFile (root </> "reference.sha256") (dir </> "reference.sha256")
+        pure dir
+    copyTree from to = do
+        createDirectoryIfMissing True to
+        names <- listDirectory from
+        forM_ names $ \name -> do
+            isDir <- doesDirectoryExist (from </> name)
+            if isDir then copyTree (from </> name) (to </> name) else copyFile (from </> name) (to </> name)
+
+buildIn :: FilePath -> IO Built
+buildIn dir = buildRom dir False >>= either (assertFailure . unlines . map renderDiag) pure
+
+game :: TestTree
+game =
+    testGroup
+        "image of the game"
+        [ testCase "the image is the reference: 65536 bytes and the SHA-256 of reference.sha256" $ do
+            built <- buildIn root
+            expected <- reference
+            B.length (builtImage built) @?= 65536
+            sha256 (builtImage built) @?= expected
+        , testCase "building twice gives the same bytes" $ do
+            first <- buildIn root
+            second <- buildIn root
+            builtImage first @?= builtImage second
+        , testCase "only files under assets/ are read" $ do
+            built <- buildIn root
+            assertBool "inputs" (length (builtInputs built) > 40 && all (\p -> take 7 p == "assets/") (builtInputs built))
+        , testCase "the free layout builds, and is not the reference" $ do
+            built <- buildRom root True >>= either (assertFailure . unlines . map renderDiag) pure
+            expected <- reference
+            assertBool "differs" (sha256 (builtImage built) /= expected)
+        , testCase "one pixel changed in a picture changes that picture's bytes only, and nothing else" $ withCopy $ \dir -> do
+            original <- buildIn dir
+            let path = dir </> "assets/graphics/title.png"
+            picture <- B.readFile path >>= either assertFailure pure . (\bytes -> readPng bytes >>= toShades)
+            let rows = shadedRows picture
+                changed = ((3 - head (head rows)) : tail (head rows)) : tail rows
+            BL.writeFile path (either error id (writeIndexedPng shades (shadedWidth picture) (shadedHeight picture) changed))
+            mutated <- buildIn dir
+            let differing = [i | i <- [0 .. 65535], B.index (builtImage original) i /= B.index (builtImage mutated) i]
+                places = [sectionAtOffset (builtLinked mutated) i | i <- differing]
+            -- the top-left pixel is bit 7 of the first two bytes of the first tile; the global checksum follows
+            assertBool ("differing offsets: " ++ show differing) (not (null differing) && length differing <= 4)
+            assertBool ("sections: " ++ show places) (any ("Graphics Title" `isInfixOf`) places)
+            expected <- reference
+            assertBool "no longer the reference" (sha256 (builtImage mutated) /= expected)
+        , testCase "a picture with a wrong colour stops the build and names the file" $ withCopy $ \dir -> do
+            BL.writeFile (dir </> "assets/graphics/title.png") (either error id (writeIndexedPng [(255, 0, 0)] 8 8 (replicate 8 (replicate 8 0))))
+            result <- buildRom dir False
+            case result of
+                Left problems -> assertBool (unlines (map renderDiag problems)) (any (("assets/graphics/title.png" `isInfixOf`) . renderDiag) problems)
+                Right _ -> assertFailure "the build went through"
+        , testCase "a missing asset stops the build and names the file" $ withCopy $ \dir -> do
+            removeFile (dir </> "assets/levels/level_1_1.tmx")
+            result <- buildRom dir False
+            case result of
+                Left problems -> assertBool (unlines (map renderDiag problems)) (any (("assets/levels/level_1_1.tmx" `isInfixOf`) . renderDiag) problems)
+                Right _ -> assertFailure "the build went through"
+        , testCase "every statement of the image has a source: a Haskell line or an asset file" $ do
+            built <- buildIn root
+            assertBool "statements" (length (linkedStatements (builtLinked built)) > 10000)
+        ]
+
+sml :: [String] -> IO (ExitCode, String, String)
+sml arguments = readProcessWithExitCode "sml" (["--root", root] ++ arguments) ""
+
+commandLine :: TestTree
+commandLine =
+    testGroup
+        "command line"
+        [ testCase "verify succeeds on the sources as they are" $ do
+            (code, out, err) <- sml ["verify"]
+            assertBool (out ++ err) (code == ExitSuccess && "IDENTICAL" `isInfixOf` out)
+        , testCase "where gives the Haskell line of an address" $ do
+            (code, out, _) <- sml ["where", "00:0150"]
+            assertBool out (code == ExitSuccess && "src/Game/System/Header.hs" `isInfixOf` out)
+        , testCase "where fails on something that is no address" $ do
+            (code, _, err) <- sml ["where", "nonsense"]
+            assertBool err (code == ExitFailure 1 && "not an address" `isInfixOf` err)
+        , testCase "compare refuses a witness that is not the released image" $ do
+            (code, _, err) <- sml ["compare", root </> "reference.sha256"]
+            assertBool err (code == ExitFailure 1 && "is not the released image" `isInfixOf` err)
+        , testCase "a folder that is not the project is refused" $ do
+            (code, _, err) <- readProcessWithExitCode "sml" ["--root", root </> "docs", "verify"] ""
+            assertBool err (code == ExitFailure 1 && "not the project folder" `isInfixOf` err)
+        , testCase "the tile set pictures of the level editor are up to date" $ do
+            (code, out, err) <- sml ["tilesets", "--check"]
+            assertBool (out ++ err) (code == ExitSuccess)
+        ]

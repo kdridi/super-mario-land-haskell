@@ -1,0 +1,51 @@
+cabal-version:   3.4
+name:            hega-gb
+version:         0.1.0.0
+synopsis:        Game Boy cartridge images from SM83 statements: symbols, placement, banks, header
+description:
+    Takes sections of SM83 statements (hega-sm83) and a placement, and produces the bytes of a cartridge,
+    its symbol file, its memory map and the source location of every address. Knows nothing about any game.
+category:        Language
+build-type:      Simple
+
+common shared
+    default-language: GHC2021
+    ghc-options:      -Wall -Wcompat -Wno-name-shadowing
+
+library
+    import:          shared
+    hs-source-dirs:  src
+    exposed-modules:
+        GameBoy.Cartridge
+        GameBoy.Link
+        GameBoy.Report
+    build-depends:
+        base        >=4.18 && <5,
+        bytestring  >=0.11 && <0.13,
+        containers  >=0.6  && <0.8,
+        hega-sm83
+
+-- A small original program, assembled with the generic modules only. This component cannot import the game.
+executable hega-hello
+    import:          shared
+    hs-source-dirs:  examples/hello
+    main-is:         Main.hs
+    build-depends:
+        base,
+        bytestring,
+        hega-gb,
+        hega-sm83
+
+test-suite hega-gb-test
+    import:          shared
+    type:            exitcode-stdio-1.0
+    hs-source-dirs:  test
+    main-is:         Main.hs
+    build-depends:
+        base,
+        bytestring,
+        containers,
+        hega-gb,
+        hega-sm83,
+        tasty        >=1.4  && <1.6,
+        tasty-hunit  >=0.10 && <0.11

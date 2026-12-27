@@ -1,0 +1,23 @@
+-- One repository, three packages. The arrows of the dependencies go one way only:
+--   hega-sm83  <-  hega-gb  <-  super-mario-land
+packages:
+    hega-sm83
+    hega-gb
+    super-mario-land
+
+-- The state of Hackage the dependencies are resolved against. Together with cabal.project.freeze this fixes
+-- every version; change both on purpose only (see docs/construire.md).
+index-state: 2026-12-01T00:00:00Z
+
+tests: True
+jobs: $ncpus
+
+-- The local packages describe a ROM; they do not need to run fast, they need to compile fast.
+optimization: False
+
+-- zlib (used by JuicyPixels) compiles its own copy of the C sources: no pkg-config, no system DLL.
+if os(windows)
+    constraints: zlib +bundled-c-zlib
+
+package super-mario-land
+    ghc-options: -j

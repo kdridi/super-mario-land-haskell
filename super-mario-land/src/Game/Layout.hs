@@ -1,0 +1,208 @@
+-- | Where every section of the game goes in the cartridge: the historical memory layout of Super Mario Land
+-- (World, Rev A).
+--
+-- A bank lists its sections in order of address; each one starts where the one before ends. An address is written
+-- only where something fixes it: 'Fixed' when the hardware does (interrupt vectors, cartridge header), 'Historic'
+-- when only the released image does: there the original has a gap, or bytes without known use (the sections
+-- "Unused bytes ...", see "Game.UnusedBytes"). 'freeLayout' is the same game without those constraints.
+module Game.Layout
+    ( layout
+    , freeLayout
+    ) where
+
+import Data.List (isPrefixOf)
+import GameBoy.Link
+import SM83.Types (Region (..))
+
+-- | The layout without the gaps and the unused bytes of the released image: sections follow one another, so a
+-- level, a song or a routine may grow as long as its bank has room. The image is no longer the original one.
+freeLayout :: [BankPlan]
+freeLayout = withoutSections ("Unused bytes" `isPrefixOf`) (withoutHistoricAddresses layout)
+
+layout :: [BankPlan]
+layout =
+    [ BankPlan
+        ROM0
+        0
+        [ Place "Restart Vectors"
+        , Org 0x0040 Fixed "interrupt vectors"
+        , Place "VBlank Vector"
+        , Place "Interrupt Handlers"
+        , Org 0x0100 Fixed "cartridge header"
+        , Place "Header"
+        , Place "Read Tile At Probe"
+        , Place "Add Score"
+        , Place "Init"
+        , Place "Main Loop"
+        , Place "Title Setup"
+        , Place "Fill Blank"
+        , Place "Clear Tile Maps"
+        , Place "Load Common Tiles"
+        , Place "In Level"
+        , Place "Restart Wait"
+        , Place "Level Music"
+        , Place "Check Pause And Reset"
+        , Place "Draw Level Start"
+        , Place "Player Contact"
+        , Place "Bump Under Objects"
+        , Place "Overlap"
+        , Place "Stand On Objects"
+        , Place "Death Figure"
+        , Place "Level End Wait"
+        , Place "World End Entry"
+        , Place "Next Level"
+        , Place "Bonus Exit"
+        , Place "World End Walk Off"
+        , Place "Ending Credits Page"
+        , Place "Pipe Go Down"
+        , Place "Move Player"
+        , Place "Enter Pipe Down"
+        , Place "Bump Hidden Block"
+        , Place "Head Bump"
+        , Place "Bump Plain Block"
+        , Place "Pass Through Tile"
+        , Place "Wall Probe"
+        , Place "Level End Touch"
+        , Place "Apply Block Request"
+        , Place "Add Coin"
+        , Place "Update Lives"
+        , Place "Game Over"
+        , Place "Time Up Message"
+        , Place "Player Momentum"
+        , Place "Shift Sprites"
+        , Place "Walk Step"
+        , Place "Clear Sprites"
+        , Place "Move Shot"
+        , Place "Player Template"
+        , Place "Jump Arc Table"
+        , Place "Column Pending"
+        , Place "Pipe Entrance Lookup"
+        , Place "Store Block Content"
+        , Place "Animate Tile"
+        , Place "Level Objects Reset"
+        , Place "Spawn Child"
+        , Place "Draw Slots"
+        , Place "Run Objects"
+        , Place "Move Object"
+        , Place "Object Stomped"
+        , Place "Unused Probe"
+        , Place "Scroll Objects"
+        , Place "Object Sprites"
+        , Place "Object Sprite Tables"
+        , Place "Object Behaviour"
+        , Place "Object Scripts"
+        , Place "Init Game Vars"
+        , Place "Bonus Clear Screen"
+        , Place "Probe To Tile Addr"
+        , Place "Show Score"
+        , Place "OAM DMA Routine"
+        , Place "Status Bar Rows"
+        , Place "Unused bytes b0_3FE4"
+        ]
+    , BankPlan
+        ROMX
+        1
+        [ Place "Level Screens Table Bank1"
+        , Place "Graphics World2_Sprites"
+        , Place "Graphics World2_Background"
+        , Place "Graphics World4_Sprites"
+        , Place "Graphics World4_Background"
+        , Place "Auto Scroll"
+        , Place "Enemies 2-1"
+        , Place "Enemies 2-2"
+        , Place "Enemies 2-3"
+        , Place "Enemies 4-1"
+        , Place "Enemies 4-2"
+        , Place "Enemies 4-3"
+        , Place "Unused bytes b1_55BA"
+        , Org 0x55BB Historic "after an unused gap"
+        , Place "Screen List 2-1"
+        , Place "Screen List 2-2"
+        , Place "Screen List 2-3"
+        , Place "Screen List 4-1"
+        , Place "Screen List 4-2"
+        , Place "Screen List 4-3"
+        , Org 0x56CD Historic "after an unused gap"
+        , Place "Screens Bank 1"
+        , Place "Unused bytes b1_7DAE"
+        ]
+    , BankPlan
+        ROMX
+        2
+        [ Place "Level Screens Table Bank2"
+        , Place "Graphics Common"
+        , Place "Graphics Background"
+        , Place "Bonus Setup Entry"
+        , Place "Level Timer And Popups"
+        , Place "Show Points"
+        , Place "Bonus Setup"
+        , Place "Bonus Prize"
+        , Place "Screens Title"
+        , Place "Enemies 1-1"
+        , Place "Unused bytes b2_6072"
+        , Org 0x6073 Historic "after an unused gap"
+        , Place "Enemies 1-2"
+        , Place "Enemies 1-3"
+        , Place "Unused bytes b2_618F"
+        , Org 0x6190 Historic "after an unused gap"
+        , Place "Screen List Title"
+        , Place "Screen List 1-1"
+        , Place "Screen List 1-2"
+        , Place "Screen List 1-3"
+        , Org 0x6200 Historic "after an unused gap"
+        , Place "Screens Bank 2"
+        , Place "Unused bytes b2_7873"
+        , Org 0x791A Historic "after an unused gap"
+        , Place "Graphics Title"
+        , Place "Graphics TitleMenu"
+        ]
+    , BankPlan
+        ROMX
+        3
+        [ Place "Level Screens Table Bank3"
+        , Place "Graphics World3_Sprites"
+        , Place "Graphics World3_Background"
+        , Place "Read Joypad"
+        , Place "Draw Objects"
+        , Place "Resume Cut Arc"
+        , Place "Player Buttons"
+        , Place "Demo Playback"
+        , Place "Move Debris"
+        , Place "Power Grow"
+        , Place "Demo Recorder"
+        , Place "Frame Table"
+        , Place "Enemies 3-1"
+        , Place "Enemies 3-2"
+        , Place "Enemies 3-3"
+        , Place "Screen List 3-1"
+        , Place "Screen List 3-2"
+        , Place "Screen List 3-3"
+        , Place "Screen List WorldEndRoom"
+        , Org 0x50CA Historic "after an unused gap"
+        , Place "Pipe And Block Lists"
+        , Place "Screens Bank 3"
+        , Place "Unused bytes b3_6417"
+        , Org 0x6418 Historic "after an unused gap"
+        , Place "Demo Stream1 Data"
+        , Place "Unused bytes b3_6499"
+        , Org 0x649A Historic "after an unused gap"
+        , Place "Demo Stream2 Data"
+        , Place "Pipe Table"
+        , Place "Demo Stream0 Data"
+        , Place "Unused bytes b3_65A1"
+        , Org 0x6600 Historic "after an unused gap"
+        , Place "Effect Tables"
+        , Place "Song Table"
+        , Place "Sound Update"
+        , Place "Square Effects"
+        , Place "Noise Effects"
+        , Place "Noise Break Start"
+        , Place "Sound Reset"
+        , Place "Sequencer"
+        , Place "Audio Tables"
+        , Place "Note Lengths"
+        , Place "Songs"
+        , Org 0x7FF0 Historic "after an unused gap"
+        , Place "Sound Update Entry"
+        ]
+    ]
