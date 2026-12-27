@@ -9,7 +9,7 @@ Dans un niveau, les écrans 0 à 2 sont les salles souterraines ; la partie comm
 | Calque | Règles |
 |---|---|
 | `Background` | tuiles `$00` à `$FC`, sans symétrie. Enregistrer en CSV. |
-| `Enemies` | un point par ennemi. Classe : un nom `OBJT_*` sans préfixe (`CHIBIBO`, `NOKOBON`…). x multiple de 4, y multiple de 8. `hard_only` : présent seulement une fois le jeu terminé. |
+| `Enemies` | un point par ennemi. Classe : un nom `OBJT_*` sans préfixe (`CHIBIBO`, `NOKOBON`…). x multiple de 4, y multiple de 8. `hard_only` : présent seulement une fois le jeu terminé (`true` ou `false` ; absent vaut `false`, toute autre valeur est refusée). |
 | `Pipes` | un point sur la tuile gauche de l'entrée. `room_screen` : écran de la salle ; `return_screen`, `return_x`, `return_y` : retour. |
 | `Blocks` | un point sur le bloc. Classe : `NONE`, `MULTI_COIN`, ou l'objet qui sort (`MUSHROOM_OUT`, `STAR_OUT`, `HEART_OUT`…). Un seul par colonne. |
 

@@ -30,7 +30,7 @@ Il faut, sous Windows, **GHC 9.6.7** et **cabal-install 3.16** (voir [docs/const
 .\build.cmd
 ```
 
-La première fois, cabal télécharge et compile les bibliothèques (il faut le réseau, une fois : `cabal update` puis `cabal build all --only-download` ; ensuite tout se fait sans réseau). Résultat dans `build/` :
+La première fois, cabal télécharge et compile les bibliothèques (il faut le réseau, une fois : `cabal update` puis `cabal build all --only-download` ; la suite n'en a plus besoin, voir [les trois temps](docs/construire.md#première-construction-puis-hors-ligne)). Résultat dans `build/` :
 
 | Fichier | Contenu |
 |---|---|
@@ -48,6 +48,7 @@ La première fois, cabal télécharge et compile les bibliothèques (il faut le 
 |---|---|
 | `.\build.cmd verify` | construit en mémoire et compare taille et SHA-256 à `reference.sha256` ; code de sortie 1 si différent |
 | `.\build.cmd compare CHEMIN.gb` | vérifie d'abord que le fichier donné est bien la ROM d'origine, puis compare octet par octet ; à la première différence : adresse, section, label, fichier et ligne |
+| `.\build.cmd check-file build\game.gb` | contrôle le **fichier sur disque** (taille et SHA-256) sans rien construire ; `verify` et `compare`, eux, jugent les sources |
 | `.\build.cmd where 03:6A12` | de l'adresse à la source : section, label, fichier Haskell et ligne (ou fichier d'asset) |
 | `.\build.cmd build --free` | jeu modifié : sans les trous ni les octets sans usage de l'original, les parties peuvent grandir et se déplacer |
 | `.\build.cmd tilesets` | réécrit les images de jeux de tuiles que Tiled affiche (`--check` pour seulement contrôler) |

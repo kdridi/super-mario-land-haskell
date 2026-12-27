@@ -24,10 +24,11 @@ import GameBoy.Link
 import GameBoy.Report
 import Options.Applicative
 import SM83.Types (Loc (..), Stmt (..))
-import System.Directory (createDirectoryIfMissing, doesFileExist, getFileSize)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getFileSize)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, hSetEncoding, stderr, stdout, utf8)
+import System.IO.Error (isDoesNotExistError)
 import Text.Printf (printf)
 
 data Command
@@ -140,8 +141,8 @@ runVerify root = do
 -- the bytes of the file, whoever wrote them, and does not look at the sources.
 runCheckFile :: FilePath -> IO ()
 runCheckFile path = do
-    present <- doesFileExist path
-    unless present (failWith ["error: there is no file " ++ path])
+    folder <- doesDirectoryExist path
+    when folder (failWith ["error: " ++ path ++ " is a folder, not a file"])
     size <- readable (getFileSize path)
     when (size /= toInteger referenceSize) (failWith [printf "DIFFERENT: %s has %d bytes, the released image %d" path size referenceSize])
     bytes <- readable (B.readFile path)
@@ -153,7 +154,11 @@ runCheckFile path = do
         else failWith ["DIFFERENT: the file on disk is not the released image"]
   where
     readable :: IO a -> IO a
-    readable action = try action >>= either (\why -> failWith ["error: cannot read " ++ path ++ ": " ++ displayException (why :: IOException)]) pure
+    readable action = try action >>= either (failWith . pure . unreadable) pure
+    unreadable :: IOException -> String
+    unreadable why
+        | isDoesNotExistError why = "error: there is no file " ++ path
+        | otherwise = "error: cannot read " ++ path ++ ": " ++ displayException why
 
 runCompare :: FilePath -> FilePath -> IO ()
 runCompare root witness = do

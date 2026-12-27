@@ -334,6 +334,7 @@ levelMistakes =
                     ++ [ ("hard_only=" ++ show value, "object", hardOnly "true", hardOnly value, ["object " ++ firstHardOnly, "hard_only", show value])
                        | value <- ["oops", "True", "TRUE", "1", "", " true"]
                        ]
+                    ++ [("hard_only given twice", "object", hardOnly "true", hardOnly "true" ++ hardOnly "oops", ["object " ++ firstHardOnly, "hard_only is given 2 times"])]
           ]
             ++ [ testCase "an offset of zero changes nothing" $ do
                     image <- buildWith "name=\"Enemies\"" "name=\"Enemies\" offsetx=\"0\" offsety=\"0\"" >>= imageOf
@@ -428,7 +429,7 @@ checkFile =
             assertBool err (code == ExitFailure 1 && "there is no file" `isInfixOf` err)
         , testCase "a folder is refused" $ do
             (code, _, err) <- check (root </> "assets")
-            assertBool err (code == ExitFailure 1 && "there is no file" `isInfixOf` err)
+            assertBool err (code == ExitFailure 1 && "is a folder" `isInfixOf` err)
         , testCase "changing the output file alone makes it fail, while verify still accepts the sources" $ withCopy $ \dir -> do
             let run arguments = readProcessWithExitCode "sml" (["--root", dir] ++ arguments) ""
                 path = dir </> "build/game.gb"

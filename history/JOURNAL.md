@@ -1,5 +1,12 @@
 # Journal
 
+## 2026-12-28 · Fiabilisation après contre-expertise (mission 22b)
+
+- `sml check-file` : contrôle de la ROM sur disque, sans construction. `verify` et `compare` jugeaient seulement l'image en mémoire.
+- Cartes Tiled : un calque décalé et une valeur de `hard_only` autre que `true` ou `false` sont refusés, au lieu d'être ignorés.
+- Documentation : construction hors ligne en trois temps. L'explication précédente de `cabal --offline` (« cinq bibliothèques ») était fausse.
+- La ROM ne change pas. Les étiquettes `jalon-1-rom-exacte` et `jalon-2-reference` restent où elles étaient.
+
 ## 2026-12-27 · Chaîne tout en Haskell (mission 22)
 
 - Départ : l'étiquette `haskell-m18-delivery` du portage précédent (commit `29dc0caf85a560a7a74dcf6b8efccfcca5c5cd40`), importée telle quelle par le premier commit de ce dépôt.
