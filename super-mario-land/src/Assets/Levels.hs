@@ -125,8 +125,13 @@ enemies lv = do
             (row, rest) = (round (objY o) - enemyY0) `divMod` 8
         if off `mod` 4 /= 0 || rest /= 0 then objectProblem lv o "move it to a multiple of 4 pixels in x and 8 in y" else Right ()
         if block < 0 || block > 0xFE || row < 0 || row > 31 then objectProblem lv o "outside the part of the map an enemy record can describe" else Right ()
+        hardOnly <- case property "hard_only" (objProperties o) of
+            Nothing -> Right False
+            Just "false" -> Right False
+            Just "true" -> Right True
+            Just v -> objectProblem lv o ("property hard_only is neither true nor false: " ++ show v)
         let name = Sym ("OBJT_" ++ objClass o)
-            kind = if property "hard_only" (objProperties o) == Just "true" then Bin BitOr name (Sym "LIST_HARD_ONLY") else name
+            kind = if hardOnly then Bin BitOr name (Sym "LIST_HARD_ONLY") else name
         Right (fromInteger block :: Int, fromInteger (off `div` 4) :: Int, fromInteger row :: Int, kind)
 
 -- | The cell an object is in.

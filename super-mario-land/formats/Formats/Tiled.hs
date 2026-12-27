@@ -2,7 +2,7 @@
 --
 -- Only what a map of fixed-size tiles needs is read, and what would be lost is refused rather than dropped: the
 -- map has one tile set and one tile layer, saved as CSV; it is not infinite; it has no group layer; its object
--- layers have different names.
+-- layers have different names; no layer is offset, since the coordinates given here are those of the file.
 module Formats.Tiled
     ( TiledMap (..)
     , TiledObject (..)
@@ -53,6 +53,7 @@ readTiled bytes = do
     width <- number root "width"
     height <- number root "height"
     if null (findChildren (name "group") root) then Right () else Left "group layers are not supported: move the layers out of the group"
+    mapM_ unmoved [l | kind <- ["layer", "objectgroup", "imagelayer"], l <- findChildren (name kind) root]
     tileset <- case findChildren (name "tileset") root of
         [t] -> Right t
         ts -> Left ("the map uses " ++ show (length ts) ++ " tile sets; one is expected")
@@ -84,6 +85,11 @@ readTiled bytes = do
         v | not (null v), all isDigit v -> Right (read v)
         v -> Left ("the tile layer holds " ++ show v ++ " where a tile number is expected")
     properties el = [(k, v) | props <- findChildren (name "properties") el, p <- findChildren (name "property") props, Just k <- [attr "name" p], let v = fromMaybe (strContent p) (attr "value" p)]
+    -- Tiled shows a layer with an offset elsewhere than its cells and objects say
+    unmoved el = mapM_ (zeroOffset el) ["offsetx", "offsety"]
+    zeroOffset el s = case attr s el of
+        Just v | decimal v /= Just 0 -> Left ("layer " ++ show (fromMaybe "" (attr "name" el)) ++ " has " ++ s ++ " = " ++ show v ++ ": layer offsets are not supported, set it to 0 and move the content of the layer instead")
+        _ -> Right ()
     group el = do
         objects <- mapM object (findChildren (name "object") el)
         Right (fromMaybe "" (attr "name" el), objects)

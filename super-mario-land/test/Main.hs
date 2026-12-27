@@ -6,8 +6,9 @@ import Assets.Input
 import Assets.Levels (encodeColumn)
 import Assets.Music (splitRest)
 import Control.Exception (bracket)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Crypto.Hash.SHA256 qualified as SHA256
+import Data.Bits (xor)
 import Data.ByteString qualified as B
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
@@ -18,6 +19,7 @@ import Formats.Png
 import Formats.Smf
 import Formats.Tiled
 import Formats.Tiles
+import Game.Cartridge (referenceDigest, referenceSize)
 import Game.Rom
 import GameBoy.Link (Linked (..), renderDiag)
 import GameBoy.Report (sectionAtOffset)
@@ -33,7 +35,7 @@ root :: FilePath
 root = ".."
 
 main :: IO ()
-main = defaultMain (testGroup "super-mario-land" [png, tiles, tiled, midi, converters, inputs, game, commandLine])
+main = defaultMain (testGroup "super-mario-land" [png, tiles, tiled, midi, converters, inputs, game, levelMistakes, commandLine, checkFile])
 
 sha256 :: B.ByteString -> String
 sha256 = concatMap (printf "%02x") . B.unpack . SHA256.hash
@@ -102,6 +104,12 @@ tmx mapAttributes dataAttributes cells =
             ++ "\n</data></layer>\n <objectgroup id=\"2\" name=\"Enemies\">\n  <object id=\"7\" type=\"GOOMBA\" x=\"672.5\" y=\"-8\"><properties><property name=\"hard_only\" type=\"bool\" value=\"true\"/></properties></object>\n"
             ++ "  <object id=\"8\" class=\"KOOPA\" x=\"16\" y=\"24\"/>\n </objectgroup>\n</map>\n"
 
+-- | The width of the small map, read after attributes were added to its layer of this kind.
+offsetMap :: String -> String -> Either String Int
+offsetMap kind attributes = fmap mapWidth (readTiled (BC.pack (replaceFirst ("<" ++ kind ++ " ") ("<" ++ kind ++ " " ++ attributes ++ " ") withImage)))
+  where
+    withImage = replaceFirst "</map>" " <imagelayer id=\"3\" name=\"Backdrop\"/>\n</map>" (BC.unpack (tmx "" "encoding=\"csv\"" "1,2,0,45"))
+
 tiled :: TestTree
 tiled =
     testGroup
@@ -123,6 +131,18 @@ tiled =
         , testCase "a layer with the wrong number of cells is refused" (expectLeft "3 cells" (fmap mapWidth (readTiled (tmx "" "encoding=\"csv\"" "1,2,0"))))
         , testCase "a cell that is not a number is refused" (expectLeft "tile number" (fmap mapWidth (readTiled (tmx "" "encoding=\"csv\"" "1,2,x,4"))))
         , testCase "a second tile layer is refused" (expectLeft "2 tile layers" (fmap mapWidth (readTiled (BC.pack (concatMap (\l -> if "</layer>" `isInfixOf` l then l ++ "\n <layer id=\"9\" name=\"More\" width=\"2\" height=\"2\"><data encoding=\"csv\">1,1,1,1</data></layer>" else l ++ "\n") (lines (BC.unpack (tmx "" "encoding=\"csv\"" "1,2,0,45"))))))))
+        , testGroup
+            "a layer with an offset is refused, whatever its kind"
+            [ testCase (kind ++ ", " ++ attribute ++ "=" ++ show value) $ do
+                expectLeft ("layer " ++ show layer ++ " has " ++ attribute ++ " = " ++ show value) (offsetMap kind (attribute ++ "=\"" ++ value ++ "\""))
+            | (kind, layer) <- [("layer", "Tiles"), ("objectgroup", "Enemies"), ("imagelayer", "Backdrop")]
+            , (attribute, value) <- [("offsetx", "16"), ("offsety", "8"), ("offsetx", "-0.5"), ("offsety", "1e1"), ("offsetx", "oops"), ("offsety", "")]
+            ]
+        , testCase "an offset of zero is accepted" $
+            forM_ ["layer", "objectgroup", "imagelayer"] $ \kind ->
+                forM_ ["offsetx=\"0\" offsety=\"0\"", "offsetx=\"0.0\"", "offsety=\"-0\""] $ \zero ->
+                    offsetMap kind zero @?= Right 2
+        , testCase "the second attribute is looked at when the first is zero" (expectLeft "offsety" (offsetMap "objectgroup" "offsetx=\"0\" offsety=\"8\""))
         , testCase "a file that is not XML is refused" (assertBool "" (isLeft (fmap mapWidth (readTiled (BC.pack "not a map")))))
         , testCase "every map of the game is read" $ do
             names <- filter (".tmx" `isInfixOf`) <$> listDirectory (root </> "assets/levels")
@@ -294,6 +314,50 @@ game =
             assertBool "statements" (length (linkedStatements (builtLinked built)) > 10000)
         ]
 
+-- | Mistakes in a map of the game, from the file to the message or to the bytes of the image.
+levelMistakes :: TestTree
+levelMistakes =
+    testGroup
+        "level 1-1, one attribute changed"
+        ( [ testCase (what ++ " stops the build and names the map and the " ++ named) $ do
+                result <- buildWith old new
+                case result of
+                    Left problems -> do
+                        let text = unlines (map renderDiag problems)
+                        assertBool text (all (`isInfixOf` text) ("assets/levels/level_1_1.tmx" : fragments))
+                    Right _ -> assertFailure "the build went through"
+          | (what, named, old, new, fragments) <-
+                [ ("offsetx on " ++ layer, "layer", "name=" ++ show layer, "name=" ++ show layer ++ " offsetx=\"16\"", ["layer " ++ show layer, "offsetx = \"16\""])
+                | layer <- ["Enemies", "Pipes", "Blocks", "Background"]
+                ]
+                    ++ [("offsety on Enemies", "layer", "name=\"Enemies\"", "name=\"Enemies\" offsety=\"8\"", ["layer \"Enemies\"", "offsety = \"8\""])]
+                    ++ [ ("hard_only=" ++ show value, "object", hardOnly "true", hardOnly value, ["object " ++ firstHardOnly, "hard_only", show value])
+                       | value <- ["oops", "True", "TRUE", "1", "", " true"]
+                       ]
+          ]
+            ++ [ testCase "an offset of zero changes nothing" $ do
+                    image <- buildWith "name=\"Enemies\"" "name=\"Enemies\" offsetx=\"0\" offsety=\"0\"" >>= imageOf
+                    sha256 image @?= referenceDigest
+               , testCase "hard_only false, or absent, clears the flag of that enemy and nothing else" $ do
+                    original <- buildIn root
+                    forM_ [hardOnly "false", ""] $ \new -> do
+                        image <- buildWith (hardOnly "true") new >>= imageOf
+                        -- $A007 holds the type of the enemy; $14F is the low byte of the global checksum
+                        [(i, B.index (builtImage original) i, B.index image i) | i <- [0 .. referenceSize - 1], B.index (builtImage original) i /= B.index image i]
+                            @?= [(0x14F, 0xCF, 0x4F), (0xA007, 0x80, 0x00)]
+               ]
+        )
+  where
+    firstHardOnly = "2 (CHIBIBO)"
+    hardOnly value = "<property name=\"hard_only\" type=\"bool\" value=\"" ++ value ++ "\"/>"
+    imageOf = either (assertFailure . unlines . map renderDiag) (pure . builtImage)
+    buildWith old new = withCopy $ \dir -> do
+        let path = dir </> "assets/levels/level_1_1.tmx"
+        text <- BC.unpack <$> B.readFile path
+        when (not (old `isInfixOf` text)) (assertFailure (show old ++ " is not in the map"))
+        B.writeFile path (BC.pack (replaceFirst old new text))
+        buildRom dir False
+
 replaceFirst :: String -> String -> String -> String
 replaceFirst old new text
     | null text = text
@@ -329,3 +393,67 @@ commandLine =
             (code, out, err) <- sml ["tilesets", "--check"]
             assertBool (out ++ err) (code == ExitSuccess)
         ]
+
+-- | @check-file@ judges the file it is given. Each case runs the program itself.
+checkFile :: TestTree
+checkFile =
+    testGroup
+        "command line: check-file"
+        [ testCase "its target is the size and digest of reference.sha256" $ do
+            expected <- reference
+            (referenceSize, referenceDigest) @?= (65536, expected)
+        , withResource (builtImage <$> buildIn root) (const (pure ())) $ \image ->
+            testGroup
+                "one file"
+                [ testCase "the released image is accepted, and left as it was" $ do
+                    bytes <- image
+                    withFile' bytes $ \path -> do
+                        (code, out, err) <- check path
+                        assertBool (out ++ err) (code == ExitSuccess && "IDENTICAL" `isInfixOf` out)
+                        B.readFile path >>= (@?= bytes)
+                , refused "a file cut by one byte" image (B.take 65535) "65535 bytes"
+                , refused "an empty file" image (const B.empty) "0 bytes"
+                , refused "a file one byte too long" image (`B.snoc` 0) "65537 bytes"
+                , refused "one bit changed in the first byte" image (flipBit 0) "is not the released image"
+                , refused "one bit changed in the program" image (flipBit 0xC910) "is not the released image"
+                , refused "one bit changed in the last byte" image (flipBit 65535) "is not the released image"
+                ]
+        , testCase "the image of the free layout is refused" $ do
+            built <- buildRom root True >>= either (assertFailure . unlines . map renderDiag) pure
+            withFile' (builtImage built) $ \path -> do
+                (code, _, err) <- check path
+                assertBool err (code == ExitFailure 1 && "is not the released image" `isInfixOf` err)
+        , testCase "a file that does not exist is refused" $ do
+            (code, _, err) <- check (root </> "no-such-file.gb")
+            assertBool err (code == ExitFailure 1 && "there is no file" `isInfixOf` err)
+        , testCase "a folder is refused" $ do
+            (code, _, err) <- check (root </> "assets")
+            assertBool err (code == ExitFailure 1 && "there is no file" `isInfixOf` err)
+        , testCase "changing the output file alone makes it fail, while verify still accepts the sources" $ withCopy $ \dir -> do
+            let run arguments = readProcessWithExitCode "sml" (["--root", dir] ++ arguments) ""
+                path = dir </> "build/game.gb"
+                codeOf (code, _, _) = code
+            run ["build"] >>= (@?= ExitSuccess) . codeOf
+            run ["check-file", path] >>= (@?= ExitSuccess) . codeOf
+            good <- B.readFile path
+            B.writeFile path (flipBit 0xC910 good)
+            run ["check-file", path] >>= (@?= ExitFailure 1) . codeOf
+            run ["verify"] >>= (@?= ExitSuccess) . codeOf
+            -- nothing was put right behind our back
+            B.readFile path >>= (@?= flipBit 0xC910 good)
+        ]
+  where
+    -- the root given is no project: the command must not need one
+    check path = readProcessWithExitCode "sml" ["--root", root </> "docs", "check-file", path] ""
+    flipBit i bytes = B.concat [B.take i bytes, B.singleton (B.index bytes i `xor` 1), B.drop (i + 1) bytes]
+    refused what image change fragment = testCase (what ++ " is refused") $ do
+        bytes <- image
+        withFile' (change bytes) $ \path -> do
+            (code, out, err) <- check path
+            assertBool (out ++ err) (code == ExitFailure 1 && fragment `isInfixOf` err && not ("IDENTICAL" `isInfixOf` out))
+    withFile' bytes = bracket (make bytes) removeFile
+    make bytes = do
+        tmp <- getTemporaryDirectory
+        pid <- getCurrentPid
+        let path = tmp </> ("sml-check-" ++ show pid ++ ".gb")
+        path <$ B.writeFile path bytes

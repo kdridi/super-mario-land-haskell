@@ -3,12 +3,14 @@
 -- > sml build              build/game.gb, with its symbols, map, address table and list of inputs
 -- > sml verify             build in memory and compare size and SHA-256 with reference.sha256
 -- > sml compare FILE       compare the built image byte by byte with a local copy of the released one
+-- > sml check-file FILE    check a file on disk against the released image, building nothing
 -- > sml where 03:6A12      the section, label, Haskell file and line that produce an address
 -- > sml tilesets           write the pictures of the tile sets that the level editor shows
 module Main (main) where
 
 import Assets.Input (inputsRead, newInputs)
 import Assets.Levels (tilesetPictures)
+import Control.Exception (IOException, displayException, try)
 import Control.Monad (forM_, unless, when)
 import Crypto.Hash.SHA256 qualified as SHA256
 import Data.ByteString qualified as B
@@ -16,13 +18,13 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isHexDigit, isSpace, toLower)
 import Formats.Png (readPng, writeIndexedPng)
 import Formats.Tiles (ShadedPicture (..), shades, toShades)
-import Game.Cartridge (referenceSize)
+import Game.Cartridge (referenceDigest, referenceSize)
 import Game.Rom
 import GameBoy.Link
 import GameBoy.Report
 import Options.Applicative
 import SM83.Types (Loc (..), Stmt (..))
-import System.Directory (createDirectoryIfMissing, doesFileExist)
+import System.Directory (createDirectoryIfMissing, doesFileExist, getFileSize)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath ((</>))
 import System.IO (hPutStrLn, hSetEncoding, stderr, stdout, utf8)
@@ -32,6 +34,7 @@ data Command
     = Build FilePath Bool
     | Verify
     | Compare FilePath
+    | CheckFile FilePath
     | Where String
     | Tilesets Bool
 
@@ -45,6 +48,7 @@ options =
             ( command "build" (info build (progDesc "Build the image and its reports"))
                 <> command "verify" (info (pure Verify) (progDesc "Build in memory and compare size and SHA-256 with reference.sha256"))
                 <> command "compare" (info (Compare <$> strArgument (metavar "FILE" <> help "a local copy of the released image")) (progDesc "Compare the built image byte by byte with a local copy of the released one"))
+                <> command "check-file" (info (CheckFile <$> strArgument (metavar "FILE" <> help "the file to check, such as build/game.gb")) (progDesc "Check the size and SHA-256 of a file on disk against the released image; builds nothing"))
                 <> command "where" (info (Where <$> strArgument (metavar "ADDRESS" <> help "bank:address such as 03:6A12, or an offset in the file such as 0xEA12")) (progDesc "Say which section, label and source line produce an address"))
                 <> command "tilesets" (info (Tilesets <$> switch (long "check" <> help "do not write: fail when a picture on disk differs")) (progDesc "Write the pictures of the tile sets shown by the level editor (assets/levels/tilesets)"))
             )
@@ -59,14 +63,19 @@ main = do
     hSetEncoding stdout utf8
     hSetEncoding stderr utf8
     Options root cmd <- execParser (info (options <**> helper) (fullDesc <> progDesc "Super Mario Land (World, Rev A) built from Haskell sources and editable assets"))
+    case cmd of
+        Build out free -> inProject root (runBuild root out free)
+        Verify -> inProject root (runVerify root)
+        Compare witness -> inProject root (runCompare root witness)
+        CheckFile path -> runCheckFile path -- no project folder: it reads the given file and nothing else
+        Where address -> inProject root (runWhere root address)
+        Tilesets check -> inProject root (runTilesets root check)
+
+inProject :: FilePath -> IO () -> IO ()
+inProject root action = do
     present <- doesFileExist (root </> "reference.sha256")
     unless present (failWith ["error: " ++ root ++ " is not the project folder (no reference.sha256): run from the root of the repository, or give --root"])
-    case cmd of
-        Build out free -> runBuild root out free
-        Verify -> runVerify root
-        Compare witness -> runCompare root witness
-        Where address -> runWhere root address
-        Tilesets check -> runTilesets root check
+    action
 
 failWith :: [String] -> IO a
 failWith messages = do
@@ -126,6 +135,25 @@ runVerify root = do
     if B.length image == referenceSize && digest == expected
         then putStrLn "IDENTICAL to the reference"
         else failWith ["DIFFERENT from the reference"]
+
+-- | Check a file as it is on disk. 'runVerify' and 'runCompare' judge what the sources give, in memory; this judges
+-- the bytes of the file, whoever wrote them, and does not look at the sources.
+runCheckFile :: FilePath -> IO ()
+runCheckFile path = do
+    present <- doesFileExist path
+    unless present (failWith ["error: there is no file " ++ path])
+    size <- readable (getFileSize path)
+    when (size /= toInteger referenceSize) (failWith [printf "DIFFERENT: %s has %d bytes, the released image %d" path size referenceSize])
+    bytes <- readable (B.readFile path)
+    let digest = sha256 bytes
+    printf "file     %s: %d bytes\n" path (B.length bytes)
+    printf "SHA-256  %s\nexpected %s\n" digest referenceDigest
+    if B.length bytes == referenceSize && digest == referenceDigest
+        then putStrLn "IDENTICAL: the file on disk is the released image"
+        else failWith ["DIFFERENT: the file on disk is not the released image"]
+  where
+    readable :: IO a -> IO a
+    readable action = try action >>= either (\why -> failWith ["error: cannot read " ++ path ++ ": " ++ displayException (why :: IOException)]) pure
 
 runCompare :: FilePath -> FilePath -> IO ()
 runCompare root witness = do
